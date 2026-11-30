@@ -18,6 +18,11 @@ import type { AIJob, AnimateJob, AnimationReference, AnimationStallReason, Gener
  * locked reference image for the session — it survives a reload the same way,
  * so a mid-session refresh never silently falls back to the live canvas.
  *
+ * `generateController` is the in-flight Create > Generate request. Cancelling
+ * aborts it and only the request it belongs to may settle the job, so a late
+ * response never lands after a cancel or on top of a newer request. Retro
+ * Diffusion still finishes (and bills) a cancelled request upstream.
+ *
  * `animatePending` is cleared ONLY by `settleAnimate` (the job reached a
  * terminal state) or `discardAnimatePending` (the user chose to). A client
  * timeout or a network hiccup pauses polling via `stallAnimate` and keeps it.
@@ -35,9 +40,19 @@ export interface AIJobsState {
   readonly animationReference: AnimationReference | null
   /** Create > Generate prompt draft, kept across tab switches. */
   readonly generatePrompt: string
+  /** The in-flight Create > Generate request, or null. Session-only, never persisted. */
+  readonly generateController: AbortController | null
+  /** The last Generate request was cancelled by the user. Reset by the next one. */
+  readonly generateCancelled: boolean
   readonly lastCostUsd: number | null
   readonly remainingBalanceUsd: number | null
   setGenerateJob: (patch: Partial<AIJob<GenerateResult>>) => void
+  /** Starts a Generate request and returns the signal that cancels it. */
+  startGenerate: () => AbortSignal
+  /** The user gave up on the running request. No-op when none is running. */
+  cancelGenerate: () => void
+  /** Finishes the request `signal` belongs to; ignored when that request was cancelled or replaced. */
+  settleGenerate: (signal: AbortSignal, patch: Partial<Pick<AIJob<GenerateResult>, 'error' | 'result'>>) => void
   setAnimateJob: (patch: Partial<AnimateJob>) => void
   setAnimatePending: (pending: PendingAnimationJob | null) => void
   /** Locks (or replaces) the session's Animate reference — only the picker calls this. */
@@ -75,9 +90,31 @@ export const useAIJobsStore = create<AIJobsState>()(
       animatePending: null,
       animationReference: null,
       generatePrompt: '',
+      generateController: null,
+      generateCancelled: false,
       lastCostUsd: null,
       remainingBalanceUsd: null,
       setGenerateJob: (patch) => set((state) => ({ generate: { ...state.generate, ...patch } })),
+      startGenerate: () => {
+        const controller = new AbortController()
+        set({
+          generate: { isRunning: true, error: null, result: null },
+          generateController: controller,
+          generateCancelled: false,
+        })
+        return controller.signal
+      },
+      cancelGenerate: () => {
+        const { generateController, generate } = get()
+        if (!generateController) return
+        generateController.abort()
+        set({ generate: { ...generate, isRunning: false }, generateController: null, generateCancelled: true })
+      },
+      settleGenerate: (signal, patch) => {
+        const { generateController, generate } = get()
+        if (generateController?.signal !== signal) return
+        set({ generate: { ...generate, ...patch, isRunning: false }, generateController: null })
+      },
       setAnimateJob: (patch) => set((state) => ({ animate: { ...state.animate, ...patch } })),
       setAnimatePending: (animatePending) => set({ animatePending }),
       setAnimationReference: (animationReference) => set({ animationReference }),

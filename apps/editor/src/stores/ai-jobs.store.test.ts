@@ -176,4 +176,77 @@ describe('useAIJobsStore', () => {
       expect(state.animate.isRunning).toBe(false)
     })
   })
+
+  describe('cancelling a Generate request', () => {
+    const RESULT = { base64: 'data:image/png;base64,AAA', width: 64, prompt: 'knight', autoApplied: false }
+
+    beforeEach(() => {
+      useAIJobsStore.setState({ generateController: null, generateCancelled: false })
+    })
+
+    it('startGenerate marks the request running and returns a live signal', () => {
+      const signal = useAIJobsStore.getState().startGenerate()
+
+      expect(signal.aborted).toBe(false)
+      expect(useAIJobsStore.getState().generate).toEqual({ isRunning: true, error: null, result: null })
+      expect(useAIJobsStore.getState().generateCancelled).toBe(false)
+    })
+
+    it('cancelGenerate aborts the request, stops the spinner and flags it as cancelled', () => {
+      const signal = useAIJobsStore.getState().startGenerate()
+
+      useAIJobsStore.getState().cancelGenerate()
+
+      const state = useAIJobsStore.getState()
+      expect(signal.aborted).toBe(true)
+      expect(state.generate.isRunning).toBe(false)
+      expect(state.generate.error).toBeNull()
+      expect(state.generateCancelled).toBe(true)
+    })
+
+    it('ignores a result that arrives after the request was cancelled', () => {
+      const signal = useAIJobsStore.getState().startGenerate()
+      useAIJobsStore.getState().cancelGenerate()
+
+      useAIJobsStore.getState().settleGenerate(signal, { result: RESULT })
+
+      expect(useAIJobsStore.getState().generate.result).toBeNull()
+      expect(useAIJobsStore.getState().generateCancelled).toBe(true)
+    })
+
+    it('a cancelled request settling late never touches the next request', () => {
+      const first = useAIJobsStore.getState().startGenerate()
+      useAIJobsStore.getState().cancelGenerate()
+      useAIJobsStore.getState().startGenerate()
+
+      useAIJobsStore.getState().settleGenerate(first, { error: 'aborted' })
+
+      const state = useAIJobsStore.getState()
+      expect(state.generate).toEqual({ isRunning: true, error: null, result: null })
+      expect(state.generateCancelled).toBe(false)
+    })
+
+    it('settleGenerate finishes the current request with its result or error', () => {
+      const signal = useAIJobsStore.getState().startGenerate()
+
+      useAIJobsStore.getState().settleGenerate(signal, { result: RESULT })
+
+      expect(useAIJobsStore.getState().generate).toEqual({ isRunning: false, error: null, result: RESULT })
+    })
+
+    it('cancelGenerate does nothing when no request is running', () => {
+      useAIJobsStore.getState().cancelGenerate()
+
+      expect(useAIJobsStore.getState().generateCancelled).toBe(false)
+      expect(useAIJobsStore.getState().generate).toEqual(IDLE)
+    })
+
+    it('never persists the in-flight request', () => {
+      useAIJobsStore.getState().startGenerate()
+
+      const persisted = storage.get(AI_JOBS_STORAGE_KEY) ?? '{}'
+      expect(persisted).not.toContain('generateController')
+      expect(persisted).not.toContain('generateCancelled')
+    })
+  })
 })

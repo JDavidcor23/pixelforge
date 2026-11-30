@@ -19,6 +19,7 @@ import {
   ASSET_TYPE_STYLE_BY_QUALITY,
   DEFAULT_GAME_TEMPLATE_ID,
   GAME_TEMPLATES,
+  GENERATE_CANCELLED_NOTICE,
   PROMPT_CHAR_LIMIT,
   PROMPT_CHAR_LIMIT_WARNING,
   QUALITY_TIER_COST_USD,
@@ -59,7 +60,10 @@ export const useGeneratePanel = ({ assetType, qualityTier }: UseGeneratePanelPar
   const setPrompt = useAIJobsStore((s) => s.setGeneratePrompt)
   const isLoading = useAIJobsStore((s) => s.generate.isRunning)
   const error = useAIJobsStore((s) => s.generate.error)
-  const setGenerateJob = useAIJobsStore((s) => s.setGenerateJob)
+  const isCancelled = useAIJobsStore((s) => s.generateCancelled)
+  const startGenerate = useAIJobsStore((s) => s.startGenerate)
+  const settleGenerate = useAIJobsStore((s) => s.settleGenerate)
+  const handleCancel = useAIJobsStore((s) => s.cancelGenerate)
   const remainingBalanceUsd = useAIJobsStore((s) => s.remainingBalanceUsd)
   const setBalance = useAIJobsStore((s) => s.setBalance)
   const [genSize, setGenSizeState] = useState<number>(AI_SPRITE_DEFAULT_SIZE_BY_ASSET_TYPE[assetType])
@@ -115,9 +119,10 @@ export const useGeneratePanel = ({ assetType, qualityTier }: UseGeneratePanelPar
   const handleGenerate = useCallback(async () => {
     if (!prompt.trim() || useAIJobsStore.getState().generate.isRunning) return
 
+    // Only this request may settle the job: after a cancel (or a newer
+    // request) `settleGenerate` ignores it, so a late response never lands.
+    const signal = startGenerate()
     try {
-      setGenerateJob({ isRunning: true, error: null, result: null })
-
       const {
         base64,
         width,
@@ -131,20 +136,19 @@ export const useGeneratePanel = ({ assetType, qualityTier }: UseGeneratePanelPar
         height: genSize,
         style,
         apiKey: apiKey ?? undefined,
-      })
+      }, signal)
+      if (signal.aborted) return
 
       addGeneration({ prompt, base64, width, height, assetType })
       setBalance(costUsd, balance)
 
       const canApplyAutomatically = isCanvasBlank(useSpriteEditorStore.getState().timeline.frames)
       if (canApplyAutomatically) await applyGeneration({ base64, width })
-      setGenerateJob({ result: { base64, width, prompt, autoApplied: canApplyAutomatically } })
+      settleGenerate(signal, { result: { base64, width, prompt, autoApplied: canApplyAutomatically } })
     } catch (e) {
-      setGenerateJob({ error: e instanceof Error ? e.message : 'Generation failed' })
-    } finally {
-      setGenerateJob({ isRunning: false })
+      settleGenerate(signal, { error: e instanceof Error ? e.message : 'Generation failed' })
     }
-  }, [prompt, genSize, assetType, style, apiKey, addGeneration, applyGeneration, setGenerateJob, setBalance])
+  }, [prompt, genSize, assetType, style, apiKey, addGeneration, applyGeneration, startGenerate, settleGenerate, setBalance])
 
   return {
     prompt,
@@ -162,6 +166,9 @@ export const useGeneratePanel = ({ assetType, qualityTier }: UseGeneratePanelPar
     error,
     isLoading,
     handleGenerate,
+    handleCancel,
+    isCancelled,
+    cancelledNotice: GENERATE_CANCELLED_NOTICE,
     // Flat per generation (see QUALITY_TIER_COST_USD) — known upfront from the
     // selected tier, unlike the old per-size table this replaced.
     estimatedCostUsd: QUALITY_TIER_COST_USD[qualityTier],
