@@ -59,6 +59,8 @@ export interface DocumentRepository {
   load(id: DocumentId): Promise<StoredDocument | null>
   save(doc: StoredDocument): Promise<void>
   remove(id: DocumentId): Promise<void>
+  /** Removes every stored document (the draft and every per-asset document). */
+  clear(): Promise<void>
 }
 
 /** ADR 0015: the flattened PNG of a sprite document, as its Assets item stores it. */
@@ -69,7 +71,7 @@ export interface SpritePreview {
 }
 
 /** A new editor-made sprite asset, as `useAssetsStore.addDrawing` takes it. */
-export type NewSpriteDrawing = Omit<AIGeneration, 'id' | 'timestamp' | 'kind'>
+export type NewSpriteDrawing = Omit<AIGeneration, 'id' | 'timestamp' | 'kind'> & { readonly id?: string }
 
 /**
  * The slice of `useAssetsStore` the document layer needs (ADR 0015). The
@@ -79,6 +81,8 @@ export type NewSpriteDrawing = Omit<AIGeneration, 'id' | 'timestamp' | 'kind'>
 export interface DocumentAssetsState {
   readonly generations: readonly AIGeneration[]
   readonly openAssetId: string | null
+  /** `true` once the library finished loading from IndexedDB; absent means there is nothing to wait for. */
+  readonly hydrated?: boolean
   addDrawing: (drawing: NewSpriteDrawing) => AIGeneration
   updateDrawingContent: (id: string, content: SpritePreview) => void
   removeGeneration: (id: string) => void
@@ -87,4 +91,6 @@ export interface DocumentAssetsState {
 
 export interface DocumentAssetsApi {
   getState: () => DocumentAssetsState
+  /** Same signature as zustand's `subscribe`: the listener gets the next and the previous state. */
+  subscribe: (listener: (state: DocumentAssetsState, previous: DocumentAssetsState) => void) => () => void
 }

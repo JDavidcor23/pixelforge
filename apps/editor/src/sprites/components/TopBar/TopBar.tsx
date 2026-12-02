@@ -1,12 +1,13 @@
 import { ChevronDown, FileImage, PanelsTopLeft, Redo2, Undo2 } from 'lucide-react'
 
+import { BackToBuildButton } from '@/components/BackToBuildButton/BackToBuildButton'
 import { useTopBar } from './useTopBar.hook'
 import { CanvasSizePopover } from './CanvasSizePopover/CanvasSizePopover'
 import { SaveIndicator } from './SaveIndicator/SaveIndicator'
 import { AccountMenu } from './AccountMenu/AccountMenu'
 import { ImportSpriteSheetDialog } from './ImportSpriteSheetDialog/ImportSpriteSheetDialog'
 import { ImportErrorNotice } from './ImportErrorNotice/ImportErrorNotice'
-import { SaveAsDialog } from './SaveAsDialog/SaveAsDialog'
+import { DuplicateDialog } from './DuplicateDialog/DuplicateDialog'
 import { SPRITE_IMPORT_ACCEPT } from '@/constants'
 import { FILE_MENU_COPY, FILE_MENU_ENTRY_KIND } from '@/constants/file-menu'
 import { DISABLED_STATE, FOCUS_RING } from '@/constants/focus-ring'
@@ -39,7 +40,7 @@ export const TopBar = () => {
     fileTriggerRef,
     toggleFileMenu,
     fileMenuEntries,
-    saveAsDialogProps,
+    duplicateDialogProps,
     importFileInputRef,
     handleImportFileSelected,
     importDialogProps,
@@ -48,6 +49,8 @@ export const TopBar = () => {
 
   return (
     <header className="flex h-11 shrink-0 items-center gap-2.5 border-b border-line bg-surface px-4">
+      <BackToBuildButton focusRing={FOCUS_RING.SURFACE} />
+      <div className="h-4 w-px shrink-0 bg-line-strong" />
       <span className="font-mono text-2xs font-bold tracking-widest text-accent">PIXELFORGE</span>
 
       <div className="relative" ref={fileMenuRef}>
@@ -144,7 +147,7 @@ export const TopBar = () => {
 
       <AccountMenu />
 
-      {saveAsDialogProps && <SaveAsDialog {...saveAsDialogProps} />}
+      {duplicateDialogProps && <DuplicateDialog {...duplicateDialogProps} />}
       {importDialogProps && <ImportSpriteSheetDialog {...importDialogProps} />}
       {importFileErrorProps && <ImportErrorNotice {...importFileErrorProps} />}
     </header>
