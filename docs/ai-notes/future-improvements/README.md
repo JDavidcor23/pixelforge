@@ -22,7 +22,7 @@ touches and how to build it.
 | 1 | AI sprite variations (several takes of one prompt) | Sprite editor · Create tab | Create tab UI, Retro Diffusion proxy, cost estimate, Assets panel | Not decided | Not urgent — nice to have; the API already supports it | [ai-sprite-variations.md](./ai-sprite-variations.md) |
 | 2 | Sound editor with many files and long audio | Sound editor | Sound library, timeline, persistence (IndexedDB), playback, mix export | Not decided | Not urgent — wait for a measured trigger (see note) | [deferred-audio-asset-scalability.md](../deferred-audio-asset-scalability.md) |
 | 3 | Small audio fixes (real Music API, duration control, longer TTS, streamed proxy) | Sound editor · AI generation | ElevenLabs proxy, sound generation UI | Not decided | Do it the next time audio is touched — these are bugs, not scale work | [deferred-audio-asset-scalability.md § Small fixes](../deferred-audio-asset-scalability.md#small-fixes-worth-doing-earlier-whenever-audio-is-touched) |
-| 4 | Cancel an in-flight AI generation | Sprite editor · Create tab | Create tab UI, AI jobs store, Retro Diffusion proxy | Not decided | Not urgent — current UI only disables controls while generating, no escape hatch | [cancel-ai-generation.md](./cancel-ai-generation.md) |
+| 4 | Cancel an in-flight AI generation | Sprite editor · Create tab | Create tab UI, AI jobs store, Retro Diffusion proxy | Done | Built on `feat/cancel-ai-generation` (client-side cancel; upstream may still bill) | [cancel-ai-generation.md](./cancel-ai-generation.md) |
 
 ## Adding an entry
 

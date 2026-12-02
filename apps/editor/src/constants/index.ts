@@ -556,3 +556,7 @@ export const PROMPT_WORD_LIMIT = 40
 const AVERAGE_CHARS_PER_WORD = 6
 export const PROMPT_CHAR_LIMIT = PROMPT_WORD_LIMIT * AVERAGE_CHARS_PER_WORD
 export const PROMPT_CHAR_LIMIT_WARNING = `Long prompts crop the character. Keep it under ${PROMPT_CHAR_LIMIT} characters.`
+
+// Cancelling only stops the wait: the proxy keeps the Retro Diffusion call
+// running, so the user must know a cancelled generation can still be billed.
+export const GENERATE_CANCELLED_NOTICE = 'Generation cancelled. Retro Diffusion may still charge for it.'

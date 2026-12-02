@@ -33,6 +33,9 @@ export const GeneratePanel = ({ assetType, qualityTier }: GeneratePanelProps) =>
     error,
     isLoading,
     handleGenerate,
+    handleCancel,
+    isCancelled,
+    cancelledNotice,
     estimatedCostUsd,
     remainingBalanceUsd,
     hasApiKey,
@@ -137,6 +140,22 @@ export const GeneratePanel = ({ assetType, qualityTier }: GeneratePanelProps) =>
           </>
         )}
       </button>
+
+      {isLoading && (
+        <button
+          type="button"
+          onClick={handleCancel}
+          className={`self-center text-2xs text-subtle underline-offset-2 hover:text-ink hover:underline ${MOTION.COLORS} ${FOCUS_RING.SURFACE}`}
+        >
+          Cancel
+        </button>
+      )}
+
+      {isCancelled && !isLoading && (
+        <p role="status" className="text-center text-2xs text-subtle">
+          {cancelledNotice}
+        </p>
+      )}
 
       <div className="flex items-center gap-1.5 font-mono text-3xs text-subtle" title="Retro Diffusion">
         <Coins size={12} className="shrink-0" aria-hidden />

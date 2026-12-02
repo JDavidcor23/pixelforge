@@ -8,11 +8,12 @@ import { RETRO_DIFFUSION_ROUTE } from '@/constants'
 import { base64ToNativePixels } from './image-decode'
 import { decodeToPixels } from './sprite-pipeline'
 
-async function postToRetroDiffusion<T>(body: RetroDiffusionRequestBody): Promise<T> {
+async function postToRetroDiffusion<T>(body: RetroDiffusionRequestBody, signal?: AbortSignal): Promise<T> {
   const res = await fetch(RETRO_DIFFUSION_ROUTE, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+    signal,
   })
   if (!res.ok) {
     const err = (await res.json().catch(() => ({}))) as { error?: string }
@@ -21,11 +22,16 @@ async function postToRetroDiffusion<T>(body: RetroDiffusionRequestBody): Promise
   return res.json() as Promise<T>
 }
 
-/** Generates one sprite at exactly `width` x `height` with a real alpha channel. */
+/**
+ * Generates one sprite at exactly `width` x `height` with a real alpha channel.
+ * `signal` only stops waiting for the response: the proxy still finishes the
+ * generation upstream, so a cancelled request can still be billed.
+ */
 export async function generateSpriteWithRetroDiffusion(
   body: RetroDiffusionRequestBody,
+  signal?: AbortSignal,
 ): Promise<RetroDiffusionGenerationResult> {
-  return postToRetroDiffusion<RetroDiffusionGenerationResult>({ ...body, checkCost: false })
+  return postToRetroDiffusion<RetroDiffusionGenerationResult>({ ...body, checkCost: false }, signal)
 }
 
 /**
