@@ -73,3 +73,7 @@ graphify-out/20*/
 
 # Local agent worktrees (full copies of the repo; never commit)
 .claude/worktrees/
+
+# Games published by the pf tool (local previews)
+apps/editor/public/games/*
+!apps/editor/public/games/.gitkeep

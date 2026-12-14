@@ -13,9 +13,17 @@ export interface LevelRect extends LevelPoint {
   height: number
 }
 
-/** A hand-made level (`public/levels/*.json`), validated by `parseLevel` before use. */
+/** A short story screen shown before a level, or at a game's start or end. */
+export interface StoryCard {
+  title: string
+  text: string
+}
+
+/** A level (`public/levels/*.json` or a game's `levels/*.json`), validated by `parseLevel` before use. */
 export interface Level {
   version: 1
+  /** Optional fields below: hand-made levels such as `level-1.json` omit them. */
+  id?: string
   name: string
   width: number
   height: number
@@ -23,6 +31,65 @@ export interface Level {
   platforms: LevelRect[]
   hazards: LevelRect[]
   goal: LevelRect
+  /** Respawn points: after touching one, a death respawns the player there. */
+  checkpoints?: LevelPoint[]
+  /** Shown before the level starts when it is played as part of a game. */
+  story?: StoryCard
+}
+
+/** One entry of a game manifest; `url` is relative to the manifest. */
+export interface GameLevelRef {
+  id: string
+  url: string
+}
+
+/** A game made of several levels (`game.json`), validated by `parseGame`. */
+export interface GameManifest {
+  title: string
+  intro?: StoryCard
+  ending?: StoryCard
+  levels: GameLevelRef[]
+}
+
+export type GameResult = { ok: true; game: GameManifest } | { ok: false; error: string }
+
+/** A manifest with every level fetched and validated, in play order. */
+export interface LoadedGame {
+  game: GameManifest
+  levels: Level[]
+}
+
+export type LoadedGameResult = ({ ok: true } & LoadedGame) | { ok: false; error: string }
+
+/** Character-grid authoring format, compiled to a `Level` by `compileGrid` (legend in `LEVEL_GRID`). */
+export interface LevelGrid {
+  id: string
+  name: string
+  tile: number
+  rows: string[]
+  story?: StoryCard
+}
+
+export type GridResult = { ok: true; level: Level } | { ok: false; error: string }
+
+/** A jump the checker could not prove the player can make, in level pixels. */
+export interface FailingJump {
+  from: string
+  to: string
+  /** Horizontal distance the jump needs and the most the player can cover at that height. */
+  needDx: number
+  maxDx: number
+  /** Height the jump must climb (positive = up) and the most the player can climb. */
+  needRise: number
+  maxRise: number
+}
+
+/** Verdict of `validateLevel`: `ok` only when the schema holds and the goal is reachable. */
+export interface LevelVerdict {
+  ok: boolean
+  errors: string[]
+  warnings: string[]
+  failingJump?: FailingJump
 }
 
 /** Feel knobs for run and jump; speeds in px/s, accelerations in px/s². */
@@ -58,9 +125,77 @@ export interface PlatformerVelocity {
 /** Where a level run stands; anything but `playing` is final until the scene restarts. */
 export type LevelOutcome = 'playing' | 'died' | 'complete'
 
+/** Where a level sits inside a game, so the scene can draw the HUD and hand control back on completion. */
+export interface LevelPlayback {
+  gameTitle: string
+  levelNumber: number
+  levelCount: number
+  reducedMotion: boolean
+  /** False on the last level of a game with no ending: the message stays and nothing follows. */
+  hasNext: boolean
+  /** Called once the level-complete message and fade are done. */
+  onComplete: () => void
+}
+
 /** What `LevelScene` is started with. */
 export interface LevelSceneData {
   level: Level
+  /** Present only when the level is played as part of a game; a lone level has no HUD, cards or fades. */
+  playback?: LevelPlayback
+  /** Checkpoints already touched in this run, oldest first; survives the respawn restart. */
+  activatedCheckpoints?: number[]
+}
+
+/** What `StoryCardScene` is started with. */
+export interface StoryCardSceneData {
+  label: string
+  card: StoryCard
+  prompt: string
+  reducedMotion: boolean
+  onContinue: () => void
+}
+
+/** What the overlay draws for a story card. */
+export interface CardView {
+  label: string
+  title: string
+  text: string
+  prompt: string
+  reducedMotion: boolean
+}
+
+/** What the overlay draws for the level HUD. */
+export interface HudView {
+  gameTitle: string
+  levelNumber: number
+  levelCount: number
+}
+
+export interface CheckpointActivation {
+  reducedMotion: boolean
+}
+
+/** One screen of a game, in play order. */
+export type SequenceStep =
+  | { kind: 'card'; variant: 'intro' | 'level' | 'ending'; label: string; card: StoryCard }
+  | { kind: 'level'; levelIndex: number; level: Level; levelCount: number }
+
+/** Where `?game=` points: nothing (the default level), a game manifest, or an unusable value. */
+export type BuildSource =
+  | { kind: 'level'; url: string }
+  | { kind: 'game'; url: string }
+  | { kind: 'invalid'; error: string }
+
+/** What the preview loads once the source is resolved and fetched. */
+export type LoadedBuildSource =
+  | { kind: 'level'; level: Level }
+  | { kind: 'game'; loaded: LoadedGame }
+  | { kind: 'error'; message: string; source: string }
+
+/** Shown by the load-error panel. */
+export interface GameLoadFailure {
+  message: string
+  source: string
 }
 
 export type LevelResult = { ok: true; level: Level } | { ok: false; error: string }
@@ -68,16 +203,28 @@ export type LevelResult = { ok: true; level: Level } | { ok: false; error: strin
 /** Commands React sends to the running game (toolbar → Phaser). */
 export interface GameCommandMap {
   'load-level': Level
+  'load-game': LoadedGame
   pause: void
   resume: void
   restart: void
   fullscreen: void
+  /** The story card overlay asks the game to move past the visible card. */
+  'card-continue': void
 }
 
 /** Events the running game reports back (Phaser → React). */
 export interface GameEventMap {
   'player-died': void
   'level-complete': void
+  'game-load-failed': GameLoadFailure
+  /** Text for the screen-reader live region (canvas text is invisible to it). */
+  announce: string
+  /** A story card is on screen: the overlay draws it, the game waits for `card-continue`. */
+  'card-shown': CardView
+  'card-hidden': void
+  /** The HUD for the level now playing, or `null` when no level of a game is on screen. */
+  'hud-changed': HudView | null
+  'checkpoint-activated': CheckpointActivation
 }
 
 export type GameCommand = keyof GameCommandMap
@@ -104,10 +251,12 @@ export interface GameBus {
 /** The slice of `Phaser.Game` the command binding drives — kept narrow so it is testable without WebGL. */
 export interface ControllableGame {
   loadLevel(level: Level): void
+  loadGame(game: LoadedGame): void
   pause(): void
   resume(): void
   restartActiveScene(): void
   toggleFullscreen(): void
+  continueCard(): void
 }
 
 /** Tabs of the build screen's left panel. */
@@ -153,4 +302,10 @@ export interface LibraryTabState {
 export interface LibraryRowState {
   row: LibraryRow | null
   handleEdit: () => void
+}
+
+/** A screen-reader announcement; `id` changes on every one so repeated text is read again. */
+export interface Announcement {
+  id: number
+  text: string
 }

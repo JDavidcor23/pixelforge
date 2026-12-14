@@ -44,9 +44,97 @@ export const PLATFORMER = {
   JUMP_BUFFER_MS: 120,
 } as const
 
+/** Character-grid level format (`compileGrid`). Sizes in px; one glyph is one tile. */
+export const LEVEL_GRID = {
+  DEFAULT_TILE: 32,
+  /** A thin platform sits at the top of its tile. */
+  THIN_HEIGHT: 12,
+  /** Spikes sit at the bottom of their tile. */
+  SPIKE_HEIGHT: 12,
+  GOAL_WIDTH: 24,
+  GOAL_HEIGHT: 40,
+  GLYPH: {
+    AIR: '.',
+    SOLID: '#',
+    THIN: '=',
+    SPIKES: '^',
+    SPAWN: 'P',
+    GOAL: 'G',
+    CHECKPOINT: 'C',
+  },
+} as const
+
+/** Reachability checker (`validateLevel`). */
+export const LEVEL_CHECK = {
+  /** A jump counts only if it needs at most this share of the player's measured reach. */
+  SAFETY_FACTOR: 0.9,
+  /** Fixed simulation step for measuring the jump with the real controller. */
+  STEP_MS: 1000 / 60,
+  MAX_SIM_MS: 4000,
+} as const
+
+/** Games made of several levels (`public/games/<slug>/game.json`), loaded with `/build?game=<slug>`. */
+export const GAME_FORMAT = {
+  QUERY_PARAM: 'game',
+  BASE_PATH: '/games',
+  MANIFEST: 'game.json',
+} as const
+
 /** Keys the level scene reads. Not captured, so typing in the chat panel keeps working. */
 export const LEVEL_KEYS = {
   LEFT: ['LEFT', 'A'],
   RIGHT: ['RIGHT', 'D'],
   JUMP: ['UP', 'W', 'SPACE'],
+} as const
+
+/** Game slugs from `?game=<slug>`: they become a path segment, so only these characters pass. */
+export const GAME_SLUG_PATTERN = /^[a-z0-9-]+$/
+
+/**
+ * Story cards, HUD, checkpoint flags and flow timing of a multi-level game (`/build?game=<slug>`).
+ * Cards, HUD and the checkpoint label are DOM over the canvas (their look lives in Tailwind classes);
+ * only behaviour, wording and timing are constants.
+ */
+export const GAME_PLAYBACK = {
+  INVALID_SLUG_ERROR: 'Invalid game name: use only lowercase letters, numbers and hyphens',
+  CARD: {
+    INPUT_LOCK_MS: 250,
+    CONTINUE_KEYS: ['SPACE', 'ENTER'],
+    CONTINUE_PROMPT: 'Press Space / Enter or click to continue',
+    RESTART_PROMPT: 'Press Space / Enter or click to play again',
+  },
+  HUD: {
+    TITLE_MAX_CHARS: 32,
+    ELLIPSIS: '...',
+  },
+  CHECKPOINT: {
+    POLE_WIDTH: 2,
+    POLE_HEIGHT: 28,
+    PENNANT_WIDTH: 12,
+    PENNANT_HEIGHT: 8,
+    INACTIVE_ALPHA: 0.6,
+    TOUCH_HALF_WIDTH: 16,
+    RING_START_RADIUS: 6,
+    RING_END_RADIUS: 20,
+    RING_STROKE_WIDTH: 1,
+    RING_MS: 400,
+    LABEL: 'Checkpoint',
+    LABEL_HOLD_MS: 1200,
+    LABEL_FADE_MS: 200,
+  },
+  TIMING: {
+    CARD_FADE_IN_MS: 150,
+    CARD_FADE_OUT_MS: 120,
+    COMPLETE_HOLD_MS: 900,
+    COMPLETE_FADE_MS: 150,
+  },
+  REDUCED_MOTION_QUERY: '(prefers-reduced-motion: reduce)',
+  ERROR: {
+    TITLE: 'Game failed to load',
+    HINT: 'Fix the files, then reload the page.',
+  },
+} as const
+
+export const STORY_CARD_SCENE = {
+  KEY: 'story-card',
 } as const
