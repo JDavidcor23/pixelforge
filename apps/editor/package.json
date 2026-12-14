@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "bench": "vitest bench --run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
   },
   "dependencies": {
     "@pixelforge/core": "workspace:*",
@@ -36,9 +37,13 @@
     "@vitejs/plugin-react": "^5.0.0",
     "@vitest/ui": "^4.1.4",
     "babel-plugin-react-compiler": "1.0.0",
+    "eslint": "^9",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "fake-indexeddb": "^6.2.5",
+    "globals": "^17.15.0",
     "tailwindcss": "^4",
     "typescript": "^5",
+    "typescript-eslint": "^8",
     "vite": "^6.3.0",
     "vite-plugin-wasm": "^3.6.0",
     "vitest": "^4.1.4"

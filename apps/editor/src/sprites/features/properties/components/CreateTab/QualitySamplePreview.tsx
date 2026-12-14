@@ -73,7 +73,6 @@ export const QualitySamplePreview = ({ tiers, onClose }: QualitySamplePreviewPro
                   <ChevronLeft size={16} aria-hidden />
                 </button>
 
-                {/* eslint-disable-next-line @next/next/no-img-element -- Vite SPA, no next/image available */}
                 <img
                   src={zoomedTier.sampleSrc}
                   alt={`${zoomedTier.label} quality sample, enlarged`}
@@ -111,7 +110,6 @@ export const QualitySamplePreview = ({ tiers, onClose }: QualitySamplePreviewPro
                       aria-label={`Enlarge ${tier.label} sample`}
                       className={`rounded-sm ${FOCUS_RING.RAISED}`}
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element -- Vite SPA, no next/image available */}
                       <img
                         src={tier.sampleSrc}
                         alt={`${tier.label} quality sample`}

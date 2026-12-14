@@ -7,7 +7,7 @@ on:
 
 jobs:
   gates:
-    name: test / bench / typecheck
+    name: lint / test / bench / typecheck
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -27,6 +27,10 @@ jobs:
 
       - name: Typecheck
         run: pnpm run typecheck
+
+      # AGENTS.md code rules as lint rules (apps/editor/eslint.config.mjs).
+      - name: Lint
+        run: pnpm run lint
 
       - name: Test
         run: pnpm run test

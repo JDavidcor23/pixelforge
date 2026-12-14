@@ -76,7 +76,6 @@ export const QualitySelector = ({ assetType, value, onChange, disabled }: Qualit
                   Recommended
                 </span>
               )}
-              {/* eslint-disable-next-line @next/next/no-img-element -- Vite SPA, no next/image available */}
               <img
                 src={tier.sampleSrc}
                 alt={`${tier.label} quality sample`}

@@ -35,7 +35,6 @@ export const AiResultCard = ({
 }: AiResultCardProps) => (
   <div className="flex flex-col gap-3 rounded-sm border border-line-strong bg-raised p-3">
     <div className="flex items-center gap-3">
-      {/* eslint-disable-next-line @next/next/no-img-element -- Vite SPA, no next/image available */}
       <img
         src={thumbnailSrc}
         alt={label}

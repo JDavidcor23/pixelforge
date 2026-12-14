@@ -156,6 +156,9 @@ Two layers, never mixed:
 
 ## Core rules (summary)
 
+The rules a linter can check fail CI (`apps/editor/eslint.config.mjs`, pinned by
+`apps/editor/src/lint/agents-rules.test.ts`). Run `pnpm -r lint` before committing.
+
 - **Canvas: Use Infinite Canvas pattern.** The `<canvas>` must track its parent container size (100%) using `ResizeObserver`. All drawing logic must use centered offsets instead of CSS centering to allow stable zooming.
 - **Component = JSX only.** All logic goes in `use*.hook.ts`
 - **No inline styles.** Tailwind classes only (exception: dynamic canvas values)

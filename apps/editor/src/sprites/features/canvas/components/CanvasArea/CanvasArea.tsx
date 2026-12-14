@@ -70,7 +70,7 @@ export const CanvasArea = () => {
   }, [] )
 
   return (
-    <div ref={ containerRef } className="h-full w-full overflow-hidden bg-transparent" style={{ imageRendering: 'pixelated' }}>
+    <div ref={ containerRef } className="h-full w-full overflow-hidden bg-transparent image-pixelated">
       { size.width > 0 && size.height > 0 && (
         <Stage
           width={ size.width }
@@ -83,8 +83,7 @@ export const CanvasArea = () => {
           onTouchEnd={ handlePointerUp }
           onMouseLeave={ handlePointerLeave }
           onWheel={ handleWheel }
-          className="cursor-crosshair block"
-          style={ { touchAction: 'none', imageRendering: 'pixelated' } }
+          className="cursor-crosshair block touch-none image-pixelated"
         >
           <GridBackground
             viewport={ viewport }
