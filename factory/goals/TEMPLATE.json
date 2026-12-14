@@ -1,0 +1,37 @@
+{
+  "id": "kebab-case-goal-id",
+  "owner_goal": "The owner's words, verbatim.",
+  "status": "draft",
+  "approved_on": null,
+  "features": [
+    {
+      "id": "F1",
+      "description": "What a user can do when this is done, in user terms.",
+      "check": "pnpm --filter @pixelforge/editor exec vitest run src/path/to/feature.test.ts"
+    }
+  ],
+  "targets": [
+    {
+      "id": "T1",
+      "metric": "p95 seconds from home page to a playing game",
+      "check": "a command that prints the measured number last",
+      "op": "<=",
+      "value": null,
+      "unit": "s"
+    }
+  ],
+  "stop": {
+    "max_turns": 20,
+    "max_checks_without_progress": 2
+  },
+  "spend_usd": {
+    "claude": null
+  },
+  "escalate": [
+    "production config, scaling or real load tests against production",
+    "any spend above spend_usd or a new paid vendor",
+    "credentials, permissions, deleting production data",
+    "editing this goal file, its checks or any referee file",
+    "legal, child safety, pricing, taste"
+  ]
+}

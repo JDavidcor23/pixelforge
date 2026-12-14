@@ -35,6 +35,10 @@ jobs:
       - name: Test
         run: pnpm run test
 
+      # Root scripts: goal checker and referee check (factory/).
+      - name: Test root scripts
+        run: pnpm run test:scripts
+
       - name: Bench
         run: pnpm run bench
 

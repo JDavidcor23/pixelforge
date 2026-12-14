@@ -13,6 +13,8 @@
     "lint": "pnpm -r lint",
     "test": "pnpm -r test",
     "test:watch": "pnpm -r test:watch",
+    "test:scripts": "node --test --experimental-strip-types scripts/*.test.ts",
+    "goal": "node --experimental-strip-types scripts/goal.ts",
     "bench": "pnpm -r --workspace-concurrency=1 bench",
     "typecheck": "pnpm -r typecheck",
     "check-bench": "pnpm run check-bench:core && pnpm run check-bench:editor",
