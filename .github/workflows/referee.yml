@@ -1,0 +1,29 @@
+name: Referee
+
+# A pull request that changes a referee file (factory/referee.json) needs the
+# owner's "referee-change" label. Separate workflow so adding the label re-runs
+# only this check, not the whole CI.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+jobs:
+  referee:
+    name: referee files need owner approval
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (full history)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Check referee files
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          REFEREE_APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'referee-change') }}
+        run: node --experimental-strip-types scripts/referee.ts changed "$BASE_SHA"

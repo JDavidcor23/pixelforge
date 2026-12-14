@@ -39,6 +39,10 @@ jobs:
       - name: Test root scripts
         run: pnpm run test:scripts
 
+      # Eval set from real failures: every pinned regression test must still exist.
+      - name: Check failure registry
+        run: node --experimental-strip-types scripts/referee.ts failures
+
       - name: Bench
         run: pnpm run bench
 

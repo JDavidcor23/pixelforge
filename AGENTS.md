@@ -134,6 +134,14 @@ problem → prior art → options with tradeoffs → the owner decides → ADR i
 `docs/adr/` → phased plan → learning-log entry in `docs/learning-log/`.
 Research notes live in `docs/architecture/`.
 
+## Software factory
+
+Checks that keep agent-grown code from drifting live in `factory/README.md`:
+lint for the code rules, secret scan, referee files the builder cannot edit
+(`factory/referee.json`), the eval set from real failures
+(`factory/failures.json`) and goal files (`factory/goals/`, skill
+`define-goal`). Every real bug fix adds a `factory/failures.json` entry.
+
 ## Future improvements
 
 Postponed ideas live in `docs/ai-notes/future-improvements/README.md` — an

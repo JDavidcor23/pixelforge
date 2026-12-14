@@ -19,6 +19,15 @@
             "command": "graphify hook-guard read"
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node --experimental-strip-types \"$CLAUDE_PROJECT_DIR/scripts/referee.ts\" guard"
+          }
+        ]
       }
     ]
   }

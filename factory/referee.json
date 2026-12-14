@@ -1,0 +1,24 @@
+{
+  "$comment": "Referee files: the checks that decide whether work is done. Agents in this repo cannot edit them (scripts/referee.ts guard, a PreToolUse hook) and a pull request that changes them fails CI unless the owner adds the label below. Test files registered in factory/failures.json are protected too.",
+  "approval_label": "referee-change",
+  "paths": [
+    ".github/workflows/**",
+    ".gitleaks.toml",
+    ".claude/settings.json",
+    "apps/editor/eslint.config.mjs",
+    "apps/editor/src/lint/**",
+    "apps/editor/bench/thresholds.json",
+    "packages/core/bench/thresholds.json",
+    "scripts/check-bench.ts",
+    "scripts/goal.ts",
+    "scripts/referee.ts",
+    "scripts/*.test.ts",
+    "factory/referee.json",
+    "factory/failures.json",
+    "factory/holdout/**",
+    "factory/goals/*.json"
+  ],
+  "except": [
+    "factory/goals/*.results.json"
+  ]
+}
