@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest'
+
+import { loadBuildSource, resolveBuildSource } from './game-source'
+
+describe('resolveBuildSource', () => {
+  it('keeps loading the default level without ?game=', () => {
+    expect(resolveBuildSource(null)).toEqual({ kind: 'level', url: '/levels/level-1.json' })
+  })
+
+  it('points a valid slug at its manifest', () => {
+    expect(resolveBuildSource('my-game-2')).toEqual({ kind: 'game', url: '/games/my-game-2/game.json' })
+  })
+
+  it.each(['', 'My-Game', '../etc', 'a/b', 'a b', 'game.json', '%2e%2e'])('rejects %j', (slug) => {
+    expect(resolveBuildSource(slug)).toMatchObject({ kind: 'invalid' })
+  })
+})
+
+const LEVEL_JSON = {
+  version: 1,
+  name: 'One',
+  width: 640,
+  height: 360,
+  spawn: { x: 32, y: 300 },
+  platforms: [{ x: 0, y: 340, width: 640, height: 20 }],
+  hazards: [],
+  goal: { x: 600, y: 300, width: 20, height: 40 },
+}
+
+function fetchOf(files: Record<string, unknown>) {
+  return async (url: string) => ({
+    ok: url in files,
+    status: url in files ? 200 : 404,
+    json: async () => files[url],
+  })
+}
+
+describe('loadBuildSource', () => {
+  it('loads a single level exactly as before', async () => {
+    const result = await loadBuildSource({ kind: 'level', url: '/levels/level-1.json' }, fetchOf({ '/levels/level-1.json': LEVEL_JSON }))
+
+    expect(result).toMatchObject({ kind: 'level', level: { name: 'One' } })
+  })
+
+  it('loads a game with its levels', async () => {
+    const files = {
+      '/games/g/game.json': { title: 'G', levels: [{ id: 'a', url: 'levels/a.json' }] },
+      '/games/g/levels/a.json': LEVEL_JSON,
+    }
+    const result = await loadBuildSource({ kind: 'game', url: '/games/g/game.json' }, fetchOf(files))
+
+    expect(result).toMatchObject({ kind: 'game', loaded: { game: { title: 'G' }, levels: [{ name: 'One' }] } })
+  })
+
+  it('reports a missing game with the failing path', async () => {
+    const result = await loadBuildSource({ kind: 'game', url: '/games/nope/game.json' }, fetchOf({}))
+
+    expect(result).toMatchObject({ kind: 'error', source: '/games/nope/game.json' })
+  })
+
+  it('reports an invalid slug as an error', async () => {
+    const result = await loadBuildSource({ kind: 'invalid', error: 'bad' }, fetchOf({}))
+
+    expect(result).toEqual({ kind: 'error', message: 'bad', source: '' })
+  })
+
+  it('turns a network failure into an error instead of throwing', async () => {
+    const result = await loadBuildSource({ kind: 'level', url: '/x.json' }, async () => {
+      throw new Error('offline')
+    })
+
+    expect(result).toMatchObject({ kind: 'error', message: 'offline' })
+  })
+})

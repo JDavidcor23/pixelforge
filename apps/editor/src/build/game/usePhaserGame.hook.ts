@@ -1,19 +1,23 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
+import { useSearchParams } from 'react-router-dom'
 
-import { LEVEL_FORMAT } from '@/constants/build-game'
-import { loadLevel } from '../level/load-level'
+import { GAME_FORMAT } from '@/constants/build-game'
 import { bindGameCommands } from './bind-game-commands'
 import { createGame } from './create-game'
 import { gameBus } from './event-bus'
+import { loadBuildSource, resolveBuildSource } from './game-source'
 import { mountGame } from './mount-game'
 
 /**
  * Mounts the Phaser game once into the returned ref and destroys it on unmount.
- * Once the game is bound, the level file is fetched, validated and sent with
- * `load-level`. The game never touches React state: the toolbar talks to it through `gameBus`.
+ * Once the game is bound, the source is fetched and validated: `?game=<slug>` loads that game
+ * (`load-game`), otherwise the default level (`load-level`). A failure is reported as
+ * `game-load-failed`. The game never touches React state: React talks to it through `gameBus`.
  */
-export function usePhaserGame() {
+export function usePhaserGame(): { containerRef: RefObject<HTMLDivElement | null> } {
   const containerRef = useRef<HTMLDivElement>(null)
+  const [searchParams] = useSearchParams()
+  const gameParam = searchParams.get(GAME_FORMAT.QUERY_PARAM)
 
   useEffect(() => {
     const parent = containerRef.current
@@ -25,13 +29,12 @@ export function usePhaserGame() {
         const unbind = bindGameCommands(game, gameBus.commands)
         let isUnmounted = false
 
-        loadLevel(LEVEL_FORMAT.DEFAULT_URL)
-          .then((result) => {
-            if (isUnmounted) return
-            if (!result.ok) throw new Error(result.error)
-            gameBus.commands.emit('load-level', result.level)
-          })
-          .catch((error: unknown) => console.error(error))
+        loadBuildSource(resolveBuildSource(gameParam)).then((result) => {
+          if (isUnmounted) return
+          if (result.kind === 'level') gameBus.commands.emit('load-level', result.level)
+          else if (result.kind === 'game') gameBus.commands.emit('load-game', result.loaded)
+          else gameBus.events.emit('game-load-failed', { message: result.message, source: result.source })
+        })
 
         return () => {
           isUnmounted = true
@@ -39,7 +42,7 @@ export function usePhaserGame() {
         }
       },
     )
-  }, [])
+  }, [gameParam])
 
   return { containerRef }
 }

@@ -18,10 +18,12 @@ const LEVEL: Level = {
 function createFakeGame(): ControllableGame {
   return {
     loadLevel: vi.fn(),
+    loadGame: vi.fn(),
     pause: vi.fn(),
     resume: vi.fn(),
     restartActiveScene: vi.fn(),
     toggleFullscreen: vi.fn(),
+    continueCard: vi.fn(),
   }
 }
 
@@ -31,6 +33,7 @@ describe('bindGameCommands', () => {
     ['resume', 'resume'],
     ['restart', 'restartActiveScene'],
     ['fullscreen', 'toggleFullscreen'],
+    ['card-continue', 'continueCard'],
   ] as const)('the %s command calls game.%s', (command, method) => {
     const commands = createTypedBus<GameCommandMap>()
     const game = createFakeGame()
@@ -49,6 +52,17 @@ describe('bindGameCommands', () => {
     commands.emit('load-level', LEVEL)
 
     expect(game.loadLevel).toHaveBeenCalledWith(LEVEL)
+  })
+
+  it('the load-game command starts that game', () => {
+    const commands = createTypedBus<GameCommandMap>()
+    const game = createFakeGame()
+    bindGameCommands(game, commands)
+    const loaded = { game: { title: 'G', levels: [] }, levels: [LEVEL] }
+
+    commands.emit('load-game', loaded)
+
+    expect(game.loadGame).toHaveBeenCalledWith(loaded)
   })
 
   it('restart also resumes a paused game so the new run is visible', () => {
