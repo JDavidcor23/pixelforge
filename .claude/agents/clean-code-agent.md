@@ -1,6 +1,6 @@
 ---
 name: cleancode-agent
-description: Reviews and cleans frontend-agent output for any Next.js + TypeScript + Tailwind + Zustand project. Checks separation of responsibilities, magic values, inline styles, types and structure. Invoke test-agent when done.
+description: Reviews and cleans frontend-agent output in this pnpm monorepo (Next.js landing, Vite editor; TypeScript + Tailwind + Zustand). Checks separation of responsibilities, magic values, inline styles, types and structure. Runs typecheck and tests when done.
 tools: [Read, Write, Edit, MultiEdit, Bash, Glob, Grep]
 ---
 
@@ -26,9 +26,9 @@ for the full per-app rule set.
 3. Fix directly in the files.
 4. Run `pnpm --filter <package-name> typecheck` (and `test` if tests exist)
    for the package(s) touched — e.g. `pnpm --filter @pixelforge/editor typecheck`.
-   Never run `npm run build` here: there is no root build script, and a full
-   build is a separate, explicit step the user must ask for.
-5. Report changes and indicate ready for test-agent.
+   Never run a build here: a full build is a separate, explicit step the
+   user must ask for.
+5. Report changes with the typecheck and test results.
 
 ## Full checklist
 
@@ -197,5 +197,4 @@ In `apps/editor`, plain `<img>` IS the correct form — do not "fix" it to
 
 ## When done
 
-List files with [FIXED] or [OK] and the result of `npm run build`.
-→ Invoke test-agent.
+List files with [FIXED] or [OK] and the typecheck and test results from step 4.

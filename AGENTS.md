@@ -28,14 +28,14 @@ Shared across the workspace:
 - **Zustand** (granular selectors only) — the editor owns the only store in the workspace
 - **Konva.js** / **react-konva** (sprite canvas)
 - **Supabase** (auth + storage)
-- **Retro Diffusion API** / **ElevenLabs API** (AI generation — proxied through `apps/editor/api/ai/*.ts` Vercel Functions; keys stay server-side, never `VITE_`-prefixed)
+- **Retro Diffusion API** / **Pixellab API** / **ElevenLabs API** (AI generation — proxied through `apps/editor/api/ai/*` Vercel Functions; keys stay server-side, never `VITE_`-prefixed)
 - Fonts via a `<link>` tag in `index.html` (Geist, no `next/font`)
 - Env vars via `import.meta.env.VITE_*` (never `process.env.NEXT_PUBLIC_*`)
 - `<img>` for images (no `next/image` — there is no Next.js image optimizer here)
 
 `packages/tokens`: shared design tokens (`tokens.css` + `colors.ts`), source-exported, no build step (`"exports"` points straight at `.ts`/`.css`).
 
-**Phaser.js** (game preview runtime) is planned but not yet wired into either app.
+**Phaser 4** (game runtime) runs the Build screen's play preview inside `apps/editor` (`apps/editor/src/build/game/`: scenes, level loading and level rules). `apps/landing` has no game runtime.
 
 ## Project structure
 
@@ -107,7 +107,7 @@ After finishing: always invokes cleancode-agent.
 ### 🧹 clean-code-agent
 Use for: reviewing and fixing code quality after frontend-agent.
 Checks: separation of responsibilities, magic values, inline styles, types, Zustand patterns.
-After finishing: invokes test-agent.
+After finishing: runs typecheck and tests for the touched package (`pnpm --filter <package> typecheck` and `test`).
 ```
 .claude/agents/clean-code-agent.md
 ```
@@ -173,4 +173,4 @@ Two layers, never mixed:
 
 IMPORTANT: 
 -Always use the agents defined in the .claude/agents/ directory to create or modify any component, page or UI feature.
--Do not use build commait if the user does not explicitly ask for it.
+-Do not run a build command unless the user explicitly asks for it.

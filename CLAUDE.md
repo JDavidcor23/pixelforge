@@ -5,6 +5,13 @@
 Where the product is going and what milestone 1 is: `docs/vision.md`. Read it
 before planning a new feature or milestone.
 
+## Feature requests
+
+When the owner asks PixelForge for a new capability, use the
+`engineer-feature` skill (`.claude/skills/engineer-feature/SKILL.md`): deep
+engineering research first, then the build. Briefs live in
+`docs/ai-notes/engineering/`.
+
 ## Design system
 
 The visual language lives in `DESIGN.md` at the repository root — color tokens,

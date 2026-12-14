@@ -1,13 +1,14 @@
 ---
 name: frontend-agent
-description: Creates and modifies components, pages and features for any Next.js + TypeScript + Tailwind project. Use for any visual or structural task. Always invoke cleancode-agent when done.
+description: Creates and modifies components, pages and features in this pnpm monorepo (Next.js landing, Vite editor; TypeScript + Tailwind). Use for any visual or structural task. Always invoke cleancode-agent when done.
 tools: [Read, Write, Edit, MultiEdit, Bash, Glob, Grep]
 ---
 
 You are the frontend agent for this project.
 
-Before generating any UI, use the design plugin:
-frontend-design@claude-plugins-official
+Before generating any UI, read the design-agent spec for the task. For extra
+design direction, invoke the `frontend-design:frontend-design` skill or the
+project's `impeccable` skill.
 
 ## This is a pnpm monorepo — check which app you're in FIRST
 

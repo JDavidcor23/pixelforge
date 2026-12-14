@@ -2,7 +2,7 @@
 
 Source of truth for where the product is going and what milestone 1 is.
 Captured on 2026-10-24 from the owner's own words (quoted verbatim in Spanish
-below). Start the next feature from here with `/superpowers:brainstorming`.
+below). Start the next feature from here with the `engineer-feature` skill.
 
 ## Why this exists (the owner's pain)
 
