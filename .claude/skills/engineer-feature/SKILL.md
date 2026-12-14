@@ -34,8 +34,13 @@ esto."
    normal ODD flow (plus the UI pipeline in AGENTS.md).
 3. Anything else: run the saved workflow, one feature per run:
    `Workflow({ name: "engineer-feature", args: { request: "<his words, verbatim>", slug: "<kebab-case-feature>", date: "<YYYY-MM-DD>" } })`
-   It writes `docs/ai-notes/engineering/<slug>.md` plus a row in that folder's
-   README, and returns a short summary. It never builds.
+   It sizes the request first and scales the research to it: `medium` (one
+   known technique in a contained area) runs 2 research sweeps and 1 design;
+   `large` (new runtime capability, data format change, several areas) runs 4
+   sweeps and 3 competing designs; `small` stops with no research. Pass
+   `size: "medium" | "large"` in args only to override its call. It writes
+   `docs/ai-notes/engineering/<slug>.md` plus a row in that folder's README,
+   and returns a short summary with the size used. It never builds.
 4. Tell him in at most 6 plain lines: the problem, the recommendation, one
    "antes / ahora" example, and the effort. No jargon.
 5. Ask only the brief's product forks (scope, look and feel), one at a time.
