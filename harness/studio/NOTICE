@@ -1,0 +1,18 @@
+The collaboration method and the design-layer structure of these skills (question-first
+workflow, pillars, narrative and level-design roles, character sheets, difficulty curve,
+pacing charts, severity-ordered playtesting and playtest reports) are adapted from
+Claude-Code-Game-Studios by Donchitos
+(https://github.com/Donchitos/Claude-Code-Game-Studios), MIT License.
+The skills here are rewritten in new words for PixelForge's 2D platformer runtime; no
+engine-specific parts (Unity, Unreal, Godot) are used and no text is copied.
+
+Craft references cited by name only, not reproduced: MDA framework (Hunicke, LeBlanc,
+Zubek, 2004); "Game Feel" by Steve Swink; the twelve principles of animation (Thomas and
+Johnston); kishotenketsu four-act structure; Nintendo-style level teaching; fair-failure
+practice in precision platformers.
+
+MIT License notice of the original work:
+Copyright (c) 2026 Donchitos. Permission is hereby granted, free of charge, to any person
+obtaining a copy of the original software and associated documentation files, to deal in
+the software without restriction, subject to the inclusion of the original copyright and
+permission notice. The software is provided "as is", without warranty of any kind.
