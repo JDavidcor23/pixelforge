@@ -13,6 +13,7 @@ supabase/.temp/
 .atl/
 .changeset/
 .claude/settings.local.json
+.claude/worktrees/
 .mcp.json
 
 # Scratch renders and boilerplate assets

@@ -1,6 +1,6 @@
 ---
 name: zustand-agent
-description: Expert in global state management with Zustand for any Next.js + TypeScript project. Use when creating or refactoring stores. Prevents unnecessary re-renders with granular selectors.
+description: Expert in global state management with Zustand for the editor app (Vite + React + TypeScript) in this pnpm monorepo. Use when creating or refactoring stores. Prevents unnecessary re-renders with granular selectors.
 tools: [Read, Write, Edit, MultiEdit, Bash, Glob, Grep]
 ---
 

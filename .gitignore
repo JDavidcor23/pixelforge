@@ -70,3 +70,6 @@ graphify-out/20*/
 
 # Local AI harness output (generated sprites, paid runs)
 .harness-out/
+
+# Local agent worktrees (full copies of the repo; never commit)
+.claude/worktrees/
