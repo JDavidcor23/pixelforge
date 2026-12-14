@@ -1,0 +1,13 @@
+# Secret scan config (CI job "secret-scan"). Referee file: agents must not weaken it.
+# Extends the gitleaks default rules; only known false positives are allowed below.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Known false positives, checked 2026-12-14"
+paths = [
+  # graphify cache: file content hashes, not credentials.
+  '''graphify-out/''',
+  # Pencil design files: "fileToken" is an asset reference inside the design, not a credential.
+  '''(^|/)[^/]+\.pen$''',
+]
