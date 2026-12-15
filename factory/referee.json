@@ -1,10 +1,12 @@
 {
-  "$comment": "Referee files: the checks that decide whether work is done. Agents in this repo cannot edit them (scripts/referee.ts guard, a PreToolUse hook) and a pull request that changes them fails CI unless the owner adds the label below. Test files registered in factory/failures.json are protected too.",
+  "$comment": "Referee files: the checks that decide whether work is done. Map and rules: factory/README.md. paths: nobody but the owner changes them. create_only: an agent may create a new one (an owner-approved goal, a new failure entry) but never change or delete it. A pull request that changes any of them fails the Referee check unless an approver adds approval_label; new files under additions_without_label (new failure entries only strengthen the eval set) need no label. Test files named by factory/failures/*.json are protected too.",
   "approval_label": "referee-change",
+  "approvers": ["JDavidcor23"],
   "paths": [
     ".github/workflows/**",
     ".gitleaks.toml",
     ".claude/settings.json",
+    ".claude/settings.local.json",
     "apps/editor/eslint.config.mjs",
     "apps/editor/src/lint/**",
     "apps/editor/bench/thresholds.json",
@@ -14,9 +16,15 @@
     "scripts/referee.ts",
     "scripts/*.test.ts",
     "factory/referee.json",
-    "factory/failures.json",
     "factory/holdout/**",
-    "factory/goals/*.json"
+    "factory/goals/TEMPLATE.json"
+  ],
+  "create_only": [
+    "factory/goals/*.json",
+    "factory/failures/*.json"
+  ],
+  "additions_without_label": [
+    "factory/failures/*.json"
   ],
   "except": [
     "factory/goals/*.results.json"

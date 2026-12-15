@@ -1,0 +1,14 @@
+{
+  "id": "F-001",
+  "date": "2026-11-07",
+  "failure": "Migrating an old sprite draft into the library could evict an existing asset even when saving the draft then failed.",
+  "source": "ad72c44",
+  "test_file": "apps/editor/src/services/draft-to-asset-migration.service.test.ts",
+  "test_name": "adds the Assets item only after the migrated document is stored",
+  "proof": {
+    "checked_on": "2026-12-14",
+    "pre_fix_commit": "59bd188",
+    "pre_fix": "failed",
+    "now": "passed"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "id": "F-004",
+  "date": "2026-10-11",
+  "failure": "Switching tabs during an AI generation lost the result when it arrived.",
+  "source": "b88abb4",
+  "test_file": "apps/editor/src/stores/ai-jobs.store.test.ts",
+  "test_name": "keeps a generate result written after the request resolves",
+  "proof": {
+    "checked_on": "2026-12-14",
+    "pre_fix_commit": "d0545b7",
+    "pre_fix": "absent",
+    "now": "passed"
+  }
+}

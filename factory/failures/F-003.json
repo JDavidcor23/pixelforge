@@ -1,0 +1,14 @@
+{
+  "id": "F-003",
+  "date": "2026-10-12",
+  "failure": "A paid PixelLab animation job was thrown away when polling ran out of time, so the user paid and got nothing.",
+  "source": "08ec846",
+  "test_file": "apps/editor/src/lib/animation-polling.test.ts",
+  "test_name": "stalls (job kept) when the window runs out, instead of failing",
+  "proof": {
+    "checked_on": "2026-12-14",
+    "pre_fix_commit": "6d44b1b",
+    "pre_fix": "absent",
+    "now": "passed"
+  }
+}
