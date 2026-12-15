@@ -39,7 +39,8 @@ jobs:
       - name: Test root scripts
         run: pnpm run test:scripts
 
-      # Eval set from real failures: every pinned regression test must still exist.
+      # Eval set from real failures: every entry has a recorded proof and its pinned
+      # test still exists (the proof itself is made locally: referee.ts prove).
       - name: Check failure registry
         run: node --experimental-strip-types scripts/referee.ts failures
 
