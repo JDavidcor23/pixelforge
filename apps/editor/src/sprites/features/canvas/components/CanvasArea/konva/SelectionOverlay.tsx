@@ -3,7 +3,7 @@ import { Layer, Group, Rect, Transformer, Image } from 'react-konva'
 import Konva from 'konva'
 
 import type { ViewportState, SelectionState } from '@/types'
-import { useSpriteEditorStore } from '@/stores'
+import { useSelectionOverlay } from './useSelectionOverlay.hook'
 import { getDrawOffset, renderPixelsToCanvas } from '@/lib/buffer-to-canvas'
 
 interface SelectionOverlayProps {
@@ -25,7 +25,7 @@ export const SelectionOverlay = ({
 }: SelectionOverlayProps) => {
   const groupRef = useRef<Konva.Group>(null)
   const trRef = useRef<Konva.Transformer>(null)
-  const setSelectionTransform = useSpriteEditorStore((state) => state.setSelectionTransform)
+  const { setSelectionTransform } = useSelectionOverlay()
 
   const { startX, startY } = getDrawOffset(
     viewport,

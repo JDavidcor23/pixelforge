@@ -30,11 +30,8 @@ export const SaturationValueSquare = ({ hue, saturation, value, onChange }: Satu
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onKeyDown={handleKeyDown}
-      className={`relative h-32 w-full touch-none select-none rounded-sm border border-line-strong outline-none ${FOCUS_RING.SURFACE}`}
-      style={{
-        backgroundColor: `hsl(${hue}, 100%, 50%)`,
-        backgroundImage: 'linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent)',
-      }}
+      className={`relative h-32 w-full touch-none select-none rounded-sm border border-line-strong bg-[linear-gradient(to_top,black,transparent),linear-gradient(to_right,white,transparent)] outline-none ${FOCUS_RING.SURFACE}`}
+      style={{ backgroundColor: `hsl(${hue}, 100%, 50%)` }}
     >
       <div
         aria-hidden

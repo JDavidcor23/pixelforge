@@ -7,7 +7,7 @@ on:
 
 jobs:
   gates:
-    name: test / bench / typecheck
+    name: lint / test / bench / typecheck
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -28,8 +28,21 @@ jobs:
       - name: Typecheck
         run: pnpm run typecheck
 
+      # AGENTS.md code rules as lint rules (apps/editor/eslint.config.mjs).
+      - name: Lint
+        run: pnpm run lint
+
       - name: Test
         run: pnpm run test
+
+      # Root scripts: goal checker and referee check (factory/).
+      - name: Test root scripts
+        run: pnpm run test:scripts
+
+      # Eval set from real failures: every entry has a recorded proof and its pinned
+      # test still exists (the proof itself is made locally: referee.ts prove).
+      - name: Check failure registry
+        run: node --experimental-strip-types scripts/referee.ts failures
 
       - name: Bench
         run: pnpm run bench
@@ -140,3 +153,30 @@ jobs:
 
       - name: Check Wasm/TS bench ratio budgets
         run: pnpm run check-bench:core
+
+  secret-scan:
+    name: secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (full history)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Pinned binary with checksum check, so a new gitleaks release cannot change results silently.
+      - name: Install gitleaks (pinned)
+        env:
+          GITLEAKS_VERSION: 8.30.1
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          tarball="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$tarball" "$base/$tarball"
+          curl -sSfL -o checksums.txt "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          grep " $tarball\$" checksums.txt | sha256sum -c -
+          tar -xzf "$tarball" gitleaks
+          sudo mv gitleaks /usr/local/bin/gitleaks
+
+      - name: Scan git history and working tree
+        run: |
+          gitleaks git --no-banner --redact --config .gitleaks.toml .
+          gitleaks dir --no-banner --redact --config .gitleaks.toml .

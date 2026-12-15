@@ -1,0 +1,14 @@
+{
+  "id": "F-002",
+  "date": "2026-10-11",
+  "failure": "Saving a sprite document wiped the user's saved AI API keys (two stores shared one storage key).",
+  "source": "6c8284f",
+  "test_file": "apps/editor/src/stores/persist-keys.test.ts",
+  "test_name": "gives every persisted store its own localStorage key",
+  "proof": {
+    "checked_on": "2026-12-14",
+    "pre_fix_commit": "b95b379",
+    "pre_fix": "failed",
+    "now": "passed"
+  }
+}

@@ -85,7 +85,6 @@ export const ReferencePicker = ({ onClose }: ReferencePickerProps) => {
                     aria-label={frame.label}
                     className={REFERENCE_PICKER_TILE}
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element -- Vite SPA, no next/image available */}
                     <img src={frame.thumbnailSrc} alt="" className="image-pixelated h-full w-full object-contain" />
                     <span className={`${REFERENCE_PICKER_TILE_CAPTION} font-mono`}>{frame.label}</span>
                   </button>
@@ -106,7 +105,6 @@ export const ReferencePicker = ({ onClose }: ReferencePickerProps) => {
                     className={REFERENCE_PICKER_TILE}
                   >
                     {item.thumbnailSrc && (
-                      // eslint-disable-next-line @next/next/no-img-element -- Vite SPA, no next/image available
                       <img src={item.thumbnailSrc} alt="" className="image-pixelated h-full w-full object-contain" />
                     )}
                     <span className={REFERENCE_PICKER_TILE_CAPTION}>{item.label}</span>

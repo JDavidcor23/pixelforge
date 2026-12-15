@@ -111,7 +111,7 @@ export function useMascotScene(): UseMascotSceneResult {
       resizeObserver.disconnect()
       intersectionObserver.disconnect()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mounted once; the scene owns its own animation lifecycle.
+    // Mounted once; the scene owns its own animation lifecycle.
   }, [])
 
   return { canvasRef, containerRef }
