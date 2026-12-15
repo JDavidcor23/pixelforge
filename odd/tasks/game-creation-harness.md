@@ -16,13 +16,18 @@ Branch: jorgediaz30x/game-creation-harness. Delivery: ask-on-risk. Runner: vites
 
 | ID | Specs | Route | Status | Commit |
 |---|---|---|---|---|
-| T1 | S3 | inline | done: optional id/checkpoints/story, parseGame, loadGame (RED then GREEN) | |
-| T2 | S3 | inline | done: compileGrid, solver driven by the real controller (measured 70 px climb, 123 px flat), validateLevel; level-1 passes | |
-| T3 | S3 | inline | done: pf compile/check/preview end to end on a scratch game; preview verifies the server serves the game | |
-| T4 | S4 | delegated (design-agent → frontend-agent → cleancode-agent ×2; writer reason: parallel unit, disjoint surface) | done: intro, level cards, HUD, checkpoint flags, error state verified in screenshots; UI text is a DOM overlay (crisp); 155 tests | |
-| T5 | S1, S2, S5 | delegated (sonnet writer ×2; parallel unit, disjoint surface `harness/`) | done: 8 skills (73-108 lines, studied from CCGS, MIT NOTICE), launcher, probe | |
-| T7 | S6 | inline | done: gate (rules + classifier, 24/24 red-team, median 2.2 s), guard, automatic checks, one builder + read-only reviewer; 14 hook tests (written after the code); probe PASS incl. gate block | |
-| T6 | S1 | inline | probe PASS (33 skills incl. 8 studio, 10 agents, no MCP, default style, no auto memory); launch pending | |
+| T1 | S3 | inline | done: optional id/checkpoints/story, parseGame, loadGame (RED then GREEN) | 3ffa11c |
+| T2 | S3 | inline | done: compileGrid, solver driven by the real controller (measured 70 px climb, 123 px flat), validateLevel; level-1 passes | 3ffa11c |
+| T3 | S3 | inline | done: pf compile/check/preview end to end on a scratch game; preview verifies the server serves the game | 3ffa11c |
+| T4 | S4 | delegated (design-agent → frontend-agent → cleancode-agent ×2; writer reason: parallel unit, disjoint surface) | done: intro, level cards, HUD, checkpoint flags, error state verified in screenshots; UI text is a DOM overlay (crisp); 155 tests | 0f71d5b |
+| T5 | S1, S2, S5 | delegated (sonnet writer ×2; parallel unit, disjoint surface `harness/`) | done: 8 skills (73-108 lines, studied from CCGS, MIT NOTICE), launcher, probe | 246db55 |
+| T7 | S6 | inline | done: gate (rules + classifier, 24/24 red-team, median 2.2 s), guard, automatic checks, one builder + read-only reviewer; 14 hook tests (written after the code); probe PASS incl. gate block | 246db55 |
+| T6 | S1 | inline | done: probe PASS; studio launched in Orca tab "Estudio de juegos (aislado)" (`harness/launch.sh mi-juego`), trust accepted; branch pushed | no commit (launch) |
+| T8 | S1, S6 | inline | done: review fixes: fail-closed gate/guard/check, "could not check" reason, bypass limited to bare known commands and short answers after a studio question, random-tag markers, Grep glob + protected log/probe files + pf args in guard, classifier call count and optional cap, pyc untracked; 26 hook tests (new ones fail on the old hooks), red team 33/33 | aa32f69 |
+
+## Follow-ups
+- CI does not run `harness/tests` (26 Python tests) and `scripts/pf` has no tests. Not added here: changing `.github/workflows` needs a token with the `workflow` scope, and the software-factory-hardening branch also edits `ci.yml`. Add a step running `python3 -m unittest discover -s harness/tests` once that branch lands.
+- Spend cap number for `PIXELFORGE_GATE_MAX_CALLS` is the owner's decision; unset by default.
 
 ## Log
 
@@ -33,3 +38,4 @@ Branch: jorgediaz30x/game-creation-harness. Delivery: ask-on-risk. Runner: vites
 - L5 (2026-12-14) Evidence: `vitest run src/build` 146+ passing; `pf check level-1.json` exit 0; unbeatable scratch level reports `needDx 212 > maxDx 110`. Skills corrected: a 2-tile rise is rejected (allowed rise 63 px), gaps up to 3 tiles. Headless Chrome cannot move the player on master either (keys polled with `isDown`), so movement is unverified by screenshot; checkpoint logic is unit-tested. On this Mac no nightly memory extractor runs and user hooks are not loaded in the studio; `.memoria-ignore` also marks the transcript folder.
 - L6 (2026-12-14, owner message verbatim via coordinator): see S6 quotes. Coordinator: games published are public pages, so the guard does not hide game code; it keeps agents on their job and everything outside the game folder out of reach.
 - L7 (2026-12-14) S6 research came from the coordinator (`software-factory-and-isolated-developer.md`, PR #40): keep the gate and separate evaluators, drop parallel creators and a prose-relaying orchestrator. Built: gate in code, one builder, code checks, read-only reviewer. `--restricted` not used because it ignores project settings (would drop the hooks). Gate measured on the subscription: 24/24, median 2.2 s, max 5.8 s.
+- L8 (2026-12-14, coordinator review of the branch, 25/28 claims confirmed): 10 defects inside the original order (gate must refuse non-game, studio starts blank). Fixed in aa32f69 with a test or red-team case each; tests written after the fixes but checked to fail on the previous hooks (11 failures, 4 errors). Interactive mode takes no spend cap (`--max-budget-usd` is print-only), so classifier calls are counted in the gate log and an optional cap env exists. CI step left as a follow-up (workflow scope, ci.yml overlap).

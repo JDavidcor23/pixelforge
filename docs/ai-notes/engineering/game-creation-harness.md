@@ -4,7 +4,7 @@
 
 - Request (verbatim): "a mí me gustaría utilizar Cloud Code como arnés para crear eso para no gastar tokens de mi suscripción de, ¿tú sabes? De API token. Ya cuando esté funcionando bien. A mí me gustaría, obviamente que conectarlo con la IPA y normal de Antropica. [...] primero quiero mejorar el armes lo más posible el de creación de videojuegos. Ya cuando esté listo, yo lo paso a una IPA y toque a ver si tengo la misma respuesta. [...] tú vas a conectar cloud con pixel forge y ese cloud no tiene contexto de nada eso es lo único que quiero quiero que sea como un cloud aislado podríamos utilizar Opus para toda la orquestación de eso, pero un cloud aislado dentro de mi cloud. || Same day, added: Hay muchos repositorios que te dan como unas especies de skills para creación de videojuegos. Claro, esto está conectado a Unity, a Unreal Engine, o a Godot. Pero podríamos transformar esas skills aquí, en vez de que sea Unity, todo eso, ¿ven? Utilicemos esto. O sea, pero más que todo las skills son. ¿Qué historia te gustaría planear? ¿Cómo te gustaría que fuera el elemento jugable? ¿Cuál te gustaría que fuera el villano? ¿Entiendes?"
 - Date: 2026-12-14
-- Status: researched (not built yet)
+- Status: built on branch `jorgediaz30x/game-creation-harness` (2026-12-14); hardened the same day after an independent review (fail-closed hooks, gate bypass and injection fixes)
 
 ## Problem
 
