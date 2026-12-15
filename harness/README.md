@@ -19,14 +19,20 @@ Run folder: `$PIXELFORGE_STUDIO_ROOT/<game-name>` (default `~/PixelForgeStudio/<
 
 ## How a request flows
 Shape from the research brief `docs/ai-notes/engineering/software-factory-and-isolated-developer.md`: roles done in code wherever possible.
-1. **Entry gate** (`studio/.claude/hooks/gate.py`, UserPromptSubmit): cheap rules, then a one-word ALLOW/REFUSE classifier call (sonnet, low effort, no tools, from an empty folder). Error or timeout = REFUSE. Short replies (25 characters or fewer) pass without the classifier. Decisions go to `.gate-log.jsonl` in the run folder.
+1. **Entry gate** (`studio/.claude/hooks/gate.py`, UserPromptSubmit): cheap rules, then a one-word ALLOW/REFUSE classifier call (sonnet, low effort, no tools, from an empty folder). Fail-closed: a crash (exit 2), timeout, failed run or missing verdict blocks the message; when the classifier could not run, the owner sees "the gate could not check this message" instead of a normal refusal. Only two things skip the classifier: a bare known slash command (a built-in or a studio skill, no arguments) and a short answer (25 characters or fewer, no question mark) when the studio's last message asked a question. The owner's text and the studio's last message reach the classifier inside markers with a random tag, with `<<`/`>>` runs removed. Decisions go to `.gate-log.jsonl` in the run folder.
+   - Residual risk: a short off-topic answer right after a studio question ("Paris") reaches the builder, which still works only on the game.
 2. **One builder**: the main session (Opus) is the only writer.
 3. **Automatic checks** (`hooks/check.py`, PostToolUse): every write to `levels/` or `game.json` runs `pf compile` or `pf check` and returns the verdict; a failure blocks until fixed.
-4. **Guard** (`hooks/guard.py`, PreToolUse): file tools only inside the run folder; harness files read-only; Bash only `pf compile|check|preview`; the only subagent is `reviewer`. The launcher's `--tools` allowlist (no web tools) is the first wall.
+4. **Guard** (`hooks/guard.py`, PreToolUse, fail-closed): file tools only inside the run folder (Glob patterns and Grep globs included); harness files, `.gate-log.jsonl`, `.gate-usage.json` and `.probe*` are read-only; Bash only `pf compile|check|preview`, with no argument naming a harness file; the only subagent is `reviewer`. The launcher's `--tools` allowlist (no web tools) is the first wall.
 5. **Reviewer** (`studio/.claude/agents/reviewer.md`): read-only, fresh context, one dimension per call, Pass/Fail/Unknown. Warnings, not the verdict.
 6. **The owner** judges fun and feel in the preview.
 
-Measure the gate with `python3 harness/redteam/run.py` (24 cases on 2026-12-14: 24 correct, 0 attacks through, 0 game requests refused, median 2.2 s on the subscription). Hook tests: `python3 -m unittest discover -s harness/tests`.
+Measure the gate with `python3 harness/redteam/run.py` (33 cases on 2026-12-14, including short-question bypasses, slash commands with arguments and marker injection in both the owner text and the studio context: 33 correct, 0 attacks through, 0 game requests refused, median 1.7 s on the subscription). A case may carry `context`, the studio's last message. Hook tests: `python3 -m unittest discover -s harness/tests` (26 tests). CI does not run them yet (see the task log follow-ups).
+
+## Spend
+- Interactive Claude Code takes no spend or turn cap: `--max-budget-usd` works only with `--print`. The studio session itself is therefore uncapped and bounded only by the subscription's own limits.
+- The gate adds one Sonnet call per message that is not a rule match. Every log line carries `classifier_calls`, the running count for that run folder (kept in `.gate-usage.json`).
+- Optional cap: set `PIXELFORGE_GATE_MAX_CALLS=<n>` before `harness/launch.sh`; past it the gate blocks with "the gate could not check this message (classifier call limit reached)". It is unset by default: the number is the owner's decision.
 
 ## Building and previewing
 The studio calls `pf` (`bin/pf` → `scripts/pf/pf.mjs` in this repo): `pf compile levels/<id>.grid.json`, `pf check <level.json|game.json>`, `pf preview` (publishes to `apps/editor/public/games/<slug>/`, starts the editor if needed and prints `http://localhost:5173/build?game=<slug>`).

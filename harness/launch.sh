@@ -49,8 +49,8 @@ mkdir -p "$RUN/levels" "$RUN/design" "$RUN/.claude" "$RUN/bin"
 # Re-sync the template. Never touch design/, levels/, game.json.
 cp "$TEMPLATE/CLAUDE.md" "$RUN/CLAUDE.md"
 cp "$TEMPLATE/NOTICE" "$RUN/NOTICE"
-rsync -a --delete "$TEMPLATE/.claude/" "$RUN/.claude/"
-rsync -a --delete "$TEMPLATE/bin/" "$RUN/bin/"
+rsync -a --delete --exclude "__pycache__" "$TEMPLATE/.claude/" "$RUN/.claude/"
+rsync -a --delete --exclude "__pycache__" "$TEMPLATE/bin/" "$RUN/bin/"
 chmod +x "$RUN/bin/pf"
 : > "$RUN/.memoria-ignore"
 # Claude Code keeps this run's transcripts in ~/.claude/projects/<folder with / as ->; mark it too,

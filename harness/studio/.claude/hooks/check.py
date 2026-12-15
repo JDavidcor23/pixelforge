@@ -21,7 +21,7 @@ def respond(ok: bool, text: str) -> None:
 
 
 def main() -> None:
-    event = json.load(sys.stdin)
+    event = json.loads(sys.stdin.buffer.read().decode("utf-8", errors="replace"))
     root = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or os.getcwd())
     path = (event.get("tool_input") or {}).get("file_path") or ""
     relative = os.path.relpath(os.path.realpath(os.path.join(root, path)), root)
@@ -34,7 +34,7 @@ def main() -> None:
         sys.exit(0)
 
     try:
-        result = subprocess.run(command, cwd=root, capture_output=True, text=True, timeout=TIMEOUT_S)
+        result = subprocess.run(command, cwd=root, capture_output=True, encoding="utf-8", errors="replace", timeout=TIMEOUT_S)
     except (OSError, subprocess.TimeoutExpired) as error:
         respond(False, f"Automatic check could not run ({error}). Run `{' '.join(command)}` yourself.")
     verdict = result.stdout.strip() or result.stderr.strip()
@@ -45,4 +45,10 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SystemExit:
+        raise
+    except BaseException as error:  # Fail closed: a crash must not read as a passing check.
+        print(json.dumps({"decision": "block", "reason": f"Automatic check crashed ({type(error).__name__}). Run pf check yourself."}))
+        sys.exit(0)

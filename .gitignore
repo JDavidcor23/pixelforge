@@ -77,3 +77,7 @@ graphify-out/20*/
 # Games published by the pf tool (local previews)
 apps/editor/public/games/*
 !apps/editor/public/games/.gitkeep
+
+# Python bytecode (never ship it into the studio template)
+__pycache__/
+*.pyc
