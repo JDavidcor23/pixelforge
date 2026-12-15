@@ -1,13 +1,19 @@
 # Secret scan config (CI job "secret-scan"). Referee file: agents must not weaken it.
-# Extends the gitleaks default rules; only known false positives are allowed below.
+# Extends the gitleaks default rules. Each allowlist matches only the exact shape
+# of one known false positive, so any other secret in the same file is still
+# caught. No path allowlists on purpose: gitleaks skips a path-allowlisted file
+# entirely, even with condition = "AND" (checked 2026-12-14: a planted ghp_ token
+# in design.pen went unreported). Found by scanning history and tree with no
+# allowlist on 2026-12-14.
 [extend]
 useDefault = true
 
-[allowlist]
-description = "Known false positives, checked 2026-12-14"
-paths = [
-  # graphify cache: file content hashes, not credentials.
-  '''graphify-out/''',
-  # Pencil design files: "fileToken" is an asset reference inside the design, not a credential.
-  '''(^|/)[^/]+\.pen$''',
-]
+[[allowlists]]
+description = "graphify-out/cache/stat-index.json: the content hash of packages/tokens/tokens.css, not a credential"
+regexTarget = "match"
+regexes = ['''^tokens\.css":"[0-9a-f]{64}"$''']
+
+[[allowlists]]
+description = "design.pen (Pencil): fileToken is an asset reference inside the design, not a credential"
+regexTarget = "match"
+regexes = ['''^fileToken": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"$''']
