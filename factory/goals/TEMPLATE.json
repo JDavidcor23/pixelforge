@@ -14,7 +14,7 @@
     {
       "id": "T1",
       "metric": "p95 seconds from home page to a playing game",
-      "check": "a command that prints the measured number last",
+      "check": "a command that prints the measurement on its own line as VALUE=<number>",
       "op": "<=",
       "value": null,
       "unit": "s"

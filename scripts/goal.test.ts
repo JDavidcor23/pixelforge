@@ -16,7 +16,7 @@ const baseGoal = {
   status: 'approved',
   approved_on: '2026-12-14',
   features: [{ id: 'F1', description: 'a visitor can sign up', check: 'true' }],
-  targets: [{ id: 'T1', metric: 'p95 load seconds', check: 'echo "p95: 1.8"', op: '<=', value: 2, unit: 's' }],
+  targets: [{ id: 'T1', metric: 'p95 load seconds', check: 'echo "run 2026-12-14, 300 visits"; echo VALUE=1.8', op: '<=', value: 2, unit: 's' }],
   stop: { max_turns: 20, max_checks_without_progress: 2 },
   spend_usd: { claude: 5 },
   escalate: ['production config'],
@@ -78,19 +78,29 @@ describe('goal.ts check', () => {
     const results = JSON.parse(readFileSync(path.replace(/\.json$/, '.results.json'), 'utf8'))
     assert.equal(results.best_score, 2)
     assert.equal(results.last.met, true)
+    assert.equal(results.verdict, 'MET')
   })
 
-  it('fails a target whose number misses, or whose check prints no number', () => {
+  it('fails a target whose number misses, or whose check prints no VALUE= line', () => {
     const r = run('check', writeGoal({
       targets: [
-        { ...baseGoal.targets[0], check: 'echo 3.5' },
-        { id: 'T2', metric: 'errors', check: 'echo none', op: '<', value: 1, unit: '%' },
+        { ...baseGoal.targets[0], check: 'echo VALUE=3.5' },
+        // A bare number is not a measurement: only the VALUE= marker counts.
+        { id: 'T2', metric: 'errors', check: 'echo 0.2', op: '<', value: 1, unit: '%' },
       ],
     }))
     assert.equal(r.code, 1)
     assert.match(r.out, /FAIL T1 p95 load seconds: 3\.5 <= 2 s/)
-    assert.match(r.out, /FAIL T2 errors: no number < 1 %/)
+    assert.match(r.out, /FAIL T2 errors: no VALUE= line < 1 %/)
     assert.equal(r.last, 'GOAL demo-goal: NOT MET (1/3 pass)')
+  })
+
+  it('reads the last VALUE= line and ignores numbers printed after it', () => {
+    const r = run('check', writeGoal({
+      targets: [{ ...baseGoal.targets[0], check: 'echo VALUE=9; echo VALUE=1.5; echo "done in 42 s"' }],
+    }))
+    assert.equal(r.code, 0)
+    assert.match(r.out, /PASS T1 p95 load seconds: 1\.5 <= 2 s/)
   })
 
   it('stops after max_checks_without_progress checks with no improvement', () => {
@@ -100,6 +110,7 @@ describe('goal.ts check', () => {
     const third = run('check', path)
     assert.equal(third.code, 2)
     assert.equal(third.last, 'GOAL demo-goal: STOP (no progress in 2 checks; 1/2 pass)')
+    assert.equal(JSON.parse(readFileSync(path.replace(/\.json$/, '.results.json'), 'utf8')).verdict, 'STOP')
   })
 
   it('writes nothing but the results file', () => {

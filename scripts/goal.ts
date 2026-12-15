@@ -9,7 +9,8 @@
 // `check` is the referee: it runs every feature and target command itself and
 // prints the verdict as its last line ("GOAL <id>: MET | NOT MET | STOP"), so a
 // /goal condition or a Stop hook can read it. Exit codes: 0 met, 1 not met,
-// 2 stop (no progress or not runnable). It writes only <id>.results.json.
+// 2 stop (no progress or not runnable). It writes only <id>.results.json,
+// which also records the verdict. A target check must print VALUE=<number>.
 
 import { execSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
@@ -52,6 +53,8 @@ export interface CommandResult {
 export type Runner = (command: string) => CommandResult
 
 export interface Results {
+  readonly verdict?: Verdict
+  readonly checked_on?: string
   readonly best_score: number
   readonly checks_without_progress: number
   readonly last: Evaluation
@@ -91,7 +94,7 @@ export function validateGoal(raw: unknown): string[] {
 
   const targets = Array.isArray(goal.targets) ? goal.targets : []
   targets.forEach((t, i) => {
-    if (!isText(t?.id) || !isText(t?.metric) || !isText(t?.check) || !isText(t?.unit)) errors.push(`targets[${i}] needs id, metric, check (prints a number) and unit`)
+    if (!isText(t?.id) || !isText(t?.metric) || !isText(t?.check) || !isText(t?.unit)) errors.push(`targets[${i}] needs id, metric, check (prints VALUE=<number>) and unit`)
     if (!OPS.includes(t?.op)) errors.push(`targets[${i}].op must be one of ${OPS.join(' ')}`)
     if (t?.value !== null && typeof t?.value !== 'number') errors.push(`targets[${i}].value must be a number, or null until the owner decides it`)
   })
@@ -117,9 +120,14 @@ export function validateGoal(raw: unknown): string[] {
   return errors
 }
 
-const lastNumber = (text: string): number | null => {
-  const matches = text.match(/-?\d+(\.\d+)?/g)
-  return matches ? Number(matches[matches.length - 1]) : null
+// A target check reports its measurement on its own line: VALUE=<number>.
+// Only that marker counts (the last one wins), so log lines, dates or counts
+// the command prints can never be mistaken for the measurement.
+const VALUE_LINE = /^VALUE=(-?\d+(?:\.\d+)?)\s*$/gm
+
+export const measuredValue = (stdout: string): number | null => {
+  const matches = [...stdout.matchAll(VALUE_LINE)]
+  return matches.length ? Number(matches[matches.length - 1][1]) : null
 }
 
 const compare = (measured: number, op: Op, value: number): boolean => {
@@ -136,7 +144,7 @@ export function evaluate(goal: Goal, run: Runner): Evaluation {
   const features = goal.features.map((f) => ({ id: f.id, pass: run(f.check).code === 0 }))
   const targets = goal.targets.map((t) => {
     const result = run(t.check)
-    const measured = result.code === 0 ? lastNumber(result.stdout) : null
+    const measured = result.code === 0 ? measuredValue(result.stdout) : null
     const pass = measured !== null && t.value !== null && compare(measured, t.op, t.value)
     return { id: t.id, measured, pass }
   })
@@ -205,11 +213,13 @@ function main(argv: readonly string[]): number {
   const previous = existsSync(previousPath) ? (JSON.parse(readFileSync(previousPath, 'utf8')) as Results) : null
   const evaluation = evaluate(goal, shellRunner)
   const { verdict, results } = decide(goal, evaluation, previous)
-  writeFileSync(previousPath, `${JSON.stringify(results, null, 2)}\n`)
+  // The verdict lives here, not in the goal file: an approved goal is create-only
+  // for agents (factory/referee.json), so closing a goal never edits it.
+  writeFileSync(previousPath, `${JSON.stringify({ verdict, checked_on: new Date().toLocaleDateString('sv'), ...results }, null, 2)}\n`)
   evaluation.features.forEach((f) => process.stdout.write(`${f.pass ? 'PASS' : 'FAIL'} ${f.id}\n`))
   goal.targets.forEach((t, i) => {
     const r = evaluation.targets[i]
-    process.stdout.write(`${r.pass ? 'PASS' : 'FAIL'} ${t.id} ${t.metric}: ${r.measured ?? 'no number'} ${t.op} ${t.value} ${t.unit}\n`)
+    process.stdout.write(`${r.pass ? 'PASS' : 'FAIL'} ${t.id} ${t.metric}: ${r.measured ?? 'no VALUE= line'} ${t.op} ${t.value} ${t.unit}\n`)
   })
   const total = evaluation.features.length + evaluation.targets.length
   const detail = verdict === 'STOP' ? ` (no progress in ${results.checks_without_progress} checks; ${evaluation.score}/${total} pass)` : ` (${evaluation.score}/${total} pass)`
