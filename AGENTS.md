@@ -139,8 +139,10 @@ Research notes live in `docs/architecture/`.
 Checks that keep agent-grown code from drifting live in `factory/README.md`:
 lint for the code rules, secret scan, referee files the builder cannot edit
 (`factory/referee.json`), the eval set from real failures
-(`factory/failures.json`) and goal files (`factory/goals/`, skill
-`define-goal`). Every real bug fix adds a `factory/failures.json` entry.
+(`factory/failures/`) and goal files (`factory/goals/`, skill
+`define-goal`). Every real bug fix adds a new `factory/failures/F-NNN.json`
+entry with the proof from `scripts/referee.ts prove`. Agents may create a new
+failure entry or an owner-approved goal, never change one.
 
 ## Future improvements
 
