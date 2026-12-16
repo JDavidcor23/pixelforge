@@ -16,6 +16,8 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const PUBLIC_DIR = path.join(REPO, 'apps/editor/public')
 const DEV_URL = 'http://localhost:5173'
 const DEV_WAIT_MS = 30_000
+/** The dev server notices a newly published game folder a moment after the copy. */
+const SERVE_WAIT_MS = 10_000
 const POLL_MS = 500
 const USAGE = 'usage: pf compile <grid.json> | pf check <level.json|game.json> | pf preview [game-dir] [--force]'
 
@@ -118,7 +120,7 @@ async function preview(dir: string, force: boolean): Promise<number> {
   }
 
   const running = await ensureDevServer()
-  const served = running && (await servesGame(slug))
+  const served = running && (await waitForGame(slug))
   print({
     ok: verdict.ok && served,
     url: `${DEV_URL}/build?${GAME_FORMAT.QUERY_PARAM}=${slug}`,
@@ -129,6 +131,15 @@ async function preview(dir: string, force: boolean): Promise<number> {
     warnings: verdict.warnings,
   })
   return served ? 0 : 1
+}
+
+/** Polls until the server serves the game just published, so a first publish is not reported as a port clash. */
+async function waitForGame(slug: string): Promise<boolean> {
+  for (let waited = 0; ; waited += POLL_MS) {
+    if (await servesGame(slug)) return true
+    if (waited >= SERVE_WAIT_MS) return false
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS))
+  }
 }
 
 /** True when the running server hands back the manifest just published (not another checkout's). */
