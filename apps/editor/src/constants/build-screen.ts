@@ -1,4 +1,5 @@
 import type { BuildPanelTabItem, LibraryFilter, LibraryFilterItem } from '@/build/types'
+import type { StudioActivityKind } from '@/types/studio-chat.types'
 
 /** Build screen (`/build`, ADR 0014) — layout of design frame `opmIw`. */
 export const BUILD_PANEL_TABS = {
@@ -36,6 +37,24 @@ export const BUILD_SCREEN_COPY = {
   CHAT_EMPTY_HINT: 'Describe tu juego para empezar.',
   CHAT_INPUT_PLACEHOLDER: 'Describe el siguiente momento de la historia…',
   CHAT_SEND: 'Enviar',
+  CHAT_CONNECTING: 'Conectando con el estudio…',
+  CHAT_OFFLINE_TITLE: 'El estudio no está en marcha',
+  CHAT_OFFLINE_HINT: 'No se está ejecutando en este computador. Inícialo con este comando:',
+  CHAT_OFFLINE_COMMAND: 'harness/chat.sh <nombre-del-juego>',
+  CHAT_RETRY: 'Reintentar',
+  CHAT_RETRYING: 'Buscando el estudio…',
+  CHAT_RETRY_AUTO_HINT: 'También lo intentamos de nuevo automáticamente.',
+  CHAT_RECONNECTING: 'Se perdió la conexión con el estudio. Reintentando…',
+  CHAT_GAME_LABEL: 'Juego',
+  CHAT_LOG_LABEL: 'Conversación con el estudio',
+  CHAT_ROLE_OWNER: 'Tú',
+  CHAT_ROLE_STUDIO: 'Estudio',
+  CHAT_REFUSAL_LABEL: 'Fuera del tema del juego',
+  CHAT_ERROR_LABEL: 'Algo salió mal',
+  CHAT_PUBLISHED_NOTICE: 'Juego publicado: ya puedes jugarlo a la derecha',
+  CHAT_INPUT_BUSY_PLACEHOLDER: 'El estudio está trabajando…',
+  CHAT_INPUT_OFFLINE_PLACEHOLDER: 'Inicia el estudio para escribir',
+  CHAT_ACTIVITY_DEFAULT: 'Trabajando…',
   LIBRARY_SEARCH_PLACEHOLDER: 'Buscar sprite, audio, música…',
   LIBRARY_EMPTY_TITLE: 'La biblioteca está vacía',
   LIBRARY_EMPTY_HINT: 'Los sprites y sonidos que crees aparecerán aquí.',
@@ -51,3 +70,30 @@ export const BUILD_SCREEN_COPY = {
   PREVIEW_RESUME: 'Reanudar',
   PREVIEW_FULLSCREEN: 'Pantalla completa',
 } as const
+
+/** Live chat with the local studio bridge (`harness/chat/bridge.mjs`); its base URL comes from `config/env.ts`. */
+export const STUDIO_BRIDGE_PATHS = {
+  STATE: '/state',
+  EVENTS: '/events',
+  MESSAGE: '/message',
+} as const
+
+/** How often the chat looks for the bridge again while it is unreachable. */
+export const CHAT_BRIDGE_RETRY_MS = 3000
+
+/** The log keeps following new items unless the owner scrolled up by more than about one text line. */
+export const CHAT_SCROLL_STICK_THRESHOLD_PX = 20
+
+export const CHAT_TIME_FORMAT: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' }
+
+export const CHAT_ACTIVITY_COPY: Record<StudioActivityKind, string> = {
+  thinking: 'Pensando…',
+  writing: 'Escribiendo un nivel…',
+  checking: 'Revisando el juego…',
+  publishing: 'Publicando el juego…',
+  reading: 'Leyendo archivos…',
+  reviewing: 'Pidiendo una revisión…',
+}
+
+/** Query param bumped when the studio republishes the open game, so the preview reloads it. */
+export const PREVIEW_VERSION_PARAM = 'v'

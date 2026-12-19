@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { loadLevel } from './load-level'
+import { loadGame, loadLevel } from './load-level'
 
 const LEVEL = {
   version: 1,
@@ -53,5 +53,61 @@ describe('loadLevel', () => {
     const result = await loadLevel('/levels/test.json', fetchFn)
 
     expect(result).toEqual({ ok: false, error: 'Could not load level /levels/test.json (not valid JSON)' })
+  })
+})
+
+describe('loadGame', () => {
+  const GAME = {
+    title: 'Two levels',
+    levels: [
+      { id: 'one', url: 'levels/one.json' },
+      { id: 'two', url: 'levels/two.json' },
+    ],
+  }
+
+  function routes(table: Record<string, unknown>) {
+    return vi.fn((url: string) =>
+      Promise.resolve(
+        url in table
+          ? { ok: true, status: 200, json: () => Promise.resolve(table[url]) }
+          : { ok: false, status: 404, json: () => Promise.reject(new Error('no body')) },
+      ),
+    )
+  }
+
+  it('loads the manifest and every level relative to it, in order', async () => {
+    const fetchFn = routes({
+      '/games/demo/game.json': GAME,
+      '/games/demo/levels/one.json': { ...LEVEL, name: 'One' },
+      '/games/demo/levels/two.json': { ...LEVEL, name: 'Two' },
+    })
+
+    const result = await loadGame('/games/demo/game.json', fetchFn)
+
+    expect(result.ok && result.levels.map((level) => level.name)).toEqual(['One', 'Two'])
+    expect(result.ok && result.game.title).toBe('Two levels')
+  })
+
+  it('names the level that failed to load', async () => {
+    const fetchFn = routes({ '/games/demo/game.json': GAME, '/games/demo/levels/one.json': LEVEL })
+
+    const result = await loadGame('/games/demo/game.json', fetchFn)
+
+    expect(result).toEqual({
+      ok: false,
+      error: 'Level "two": Could not load level /games/demo/levels/two.json (HTTP 404)',
+    })
+  })
+
+  it('reports an invalid manifest', async () => {
+    const result = await loadGame('/games/demo/game.json', routes({ '/games/demo/game.json': { title: '' } }))
+
+    expect(result).toEqual({ ok: false, error: 'Invalid game: title must be a non-empty string' })
+  })
+
+  it('reports a missing manifest', async () => {
+    const result = await loadGame('/games/demo/game.json', routes({}))
+
+    expect(result).toEqual({ ok: false, error: 'Could not load game /games/demo/game.json (HTTP 404)' })
   })
 })

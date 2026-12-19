@@ -33,6 +33,23 @@ describe('parseLevel', () => {
     expect(result.ok).toBe(true)
   })
 
+  it('accepts the optional id, checkpoints and story and returns them', () => {
+    const input = {
+      ...validLevel(),
+      id: 'level-two',
+      checkpoints: [{ x: 300, y: 320 }],
+      story: { title: 'Chapter 2', text: 'The bridge is out.' },
+    }
+
+    expect(parseLevel(input)).toEqual({ ok: true, level: input })
+  })
+
+  it('leaves the optional fields out when the file has none', () => {
+    const result = parseLevel(validLevel())
+
+    expect(result.ok && Object.keys(result.level)).not.toContain('checkpoints')
+  })
+
   it.each([
     ['not an object', null, 'Invalid level: level must be an object'],
     ['an unknown version', { ...validLevel(), version: 2 }, 'Invalid level: version must be 1'],
@@ -60,6 +77,17 @@ describe('parseLevel', () => {
       'a spawn outside the level',
       { ...validLevel(), spawn: { x: -1, y: 300 } },
       'Invalid level: spawn must be inside the 640x360 level',
+    ],
+    ['an empty id', { ...validLevel(), id: ' ' }, 'Invalid level: id must be a non-empty string'],
+    [
+      'a checkpoint outside the level',
+      { ...validLevel(), checkpoints: [{ x: 700, y: 10 }] },
+      'Invalid level: checkpoints[0] must be inside the 640x360 level',
+    ],
+    [
+      'a story without text',
+      { ...validLevel(), story: { title: 'A', text: '' } },
+      'Invalid level: story.text must be a non-empty string',
     ],
   ])('rejects %s with a clear error', (_case, input, error) => {
     expect(parseLevel(input)).toEqual({ ok: false, error })
