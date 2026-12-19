@@ -2,6 +2,7 @@ import { useEffect, useRef, type RefObject } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { GAME_FORMAT } from '@/constants/build-game'
+import { PREVIEW_VERSION_PARAM } from '@/constants/build-screen'
 import { bindGameCommands } from './bind-game-commands'
 import { createGame } from './create-game'
 import { gameBus } from './event-bus'
@@ -18,6 +19,8 @@ export function usePhaserGame(): { containerRef: RefObject<HTMLDivElement | null
   const containerRef = useRef<HTMLDivElement>(null)
   const [searchParams] = useSearchParams()
   const gameParam = searchParams.get(GAME_FORMAT.QUERY_PARAM)
+  /** A republished game keeps its slug; only this changes, and it remounts the game. */
+  const versionParam = searchParams.get(PREVIEW_VERSION_PARAM)
 
   useEffect(() => {
     const parent = containerRef.current
@@ -42,7 +45,7 @@ export function usePhaserGame(): { containerRef: RefObject<HTMLDivElement | null
         }
       },
     )
-  }, [gameParam])
+  }, [gameParam, versionParam])
 
   return { containerRef }
 }

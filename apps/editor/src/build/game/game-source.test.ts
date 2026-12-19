@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { loadBuildSource, resolveBuildSource } from './game-source'
+import { loadBuildSource, resolveBuildSource, shouldApplyPreview, withPreviewParams } from './game-source'
 
 describe('resolveBuildSource', () => {
   it('keeps loading the default level without ?game=', () => {
@@ -70,5 +70,43 @@ describe('loadBuildSource', () => {
     })
 
     expect(result).toMatchObject({ kind: 'error', message: 'offline' })
+  })
+})
+
+describe('withPreviewParams', () => {
+  it('sets the game and its version, keeping other params', () => {
+    const next = withPreviewParams(new URLSearchParams('foo=1'), { slug: 'my-game', version: 2 })
+
+    expect(next.get('game')).toBe('my-game')
+    expect(next.get('v')).toBe('2')
+    expect(next.get('foo')).toBe('1')
+  })
+
+  it('changes only the version when the same game is republished', () => {
+    const next = withPreviewParams(new URLSearchParams('game=my-game&v=2'), { slug: 'my-game', version: 3 })
+
+    expect(next.toString()).toBe('game=my-game&v=3')
+  })
+})
+
+describe('shouldApplyPreview', () => {
+  const preview = { slug: 'my-game', version: 3 }
+
+  it('applies when no game is open', () => {
+    expect(shouldApplyPreview(new URLSearchParams(''), preview)).toBe(true)
+  })
+
+  it('applies when the open game is the same slug at an older version', () => {
+    expect(shouldApplyPreview(new URLSearchParams('game=my-game&v=2'), preview)).toBe(true)
+    expect(shouldApplyPreview(new URLSearchParams('game=my-game'), preview)).toBe(true)
+  })
+
+  it('keeps the URL when the same version is already open', () => {
+    expect(shouldApplyPreview(new URLSearchParams('game=my-game&v=3'), preview)).toBe(false)
+    expect(shouldApplyPreview(new URLSearchParams('game=my-game&v=4'), preview)).toBe(false)
+  })
+
+  it('keeps a different game the owner opened', () => {
+    expect(shouldApplyPreview(new URLSearchParams('game=other&v=1'), preview)).toBe(false)
   })
 })

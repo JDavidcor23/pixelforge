@@ -46,3 +46,8 @@ export function getLandingUrl(): string {
 export function getPixelCoreEnvOverride(): string | null {
   return import.meta.env.VITE_PIXEL_CORE ?? null
 }
+
+/** Base URL of the local studio bridge the Build chat talks to (`harness/chat/bridge.mjs`, loopback only). */
+export function getStudioBridgeUrl(): string {
+  return import.meta.env.VITE_STUDIO_BRIDGE_URL || 'http://127.0.0.1:5199'
+}

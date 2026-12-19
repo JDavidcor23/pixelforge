@@ -1,6 +1,8 @@
 import { GAME_FORMAT, GAME_PLAYBACK, GAME_SLUG_PATTERN, LEVEL_FORMAT } from '@/constants/build-game'
+import { PREVIEW_VERSION_PARAM } from '@/constants/build-screen'
 import { loadGame, loadLevel } from '../level/load-level'
 import type { BuildSource, LoadedBuildSource } from '../types'
+import type { StudioPreview } from '@/types/studio-chat.types'
 
 type FetchFn = Parameters<typeof loadLevel>[1]
 
@@ -30,4 +32,21 @@ export async function loadBuildSource(source: BuildSource, fetchFn?: FetchFn): P
   } catch (error: unknown) {
     return { kind: 'error', message: error instanceof Error ? error.message : String(error), source: source.url }
   }
+}
+
+/** The URL params that point the preview at a published game; a new `version` forces a reload of the same slug. */
+export function withPreviewParams(params: URLSearchParams, preview: StudioPreview): URLSearchParams {
+  const next = new URLSearchParams(params)
+  next.set(GAME_FORMAT.QUERY_PARAM, preview.slug)
+  next.set(PREVIEW_VERSION_PARAM, String(preview.version))
+  return next
+}
+
+/** Whether a preview the bridge reported on (re)connect must be pushed into the URL: nothing is open, or the open game is that slug at an older version. */
+export function shouldApplyPreview(params: URLSearchParams, preview: StudioPreview): boolean {
+  const openSlug = params.get(GAME_FORMAT.QUERY_PARAM)
+  if (openSlug === null) return true
+  if (openSlug !== preview.slug) return false
+  const openVersion = Number(params.get(PREVIEW_VERSION_PARAM) ?? 0)
+  return !(openVersion >= preview.version)
 }
