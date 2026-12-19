@@ -12,6 +12,12 @@ When the owner asks PixelForge for a new capability, use the
 engineering research first, then the build. Briefs live in
 `docs/ai-notes/engineering/`.
 
+## Goals and the referee
+
+When the owner states an outcome bigger than one feature ("objetivo", "que
+trabaje solo hasta que..."), use the `define-goal` skill. Never edit referee
+files (`factory/referee.json`); a hook blocks it. Map: `factory/README.md`.
+
 ## Design system
 
 The visual language lives in `DESIGN.md` at the repository root — color tokens,

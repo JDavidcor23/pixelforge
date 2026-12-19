@@ -225,7 +225,6 @@ export const AnimateTab = () => {
                   title={item.title}
                   className={`size-10 overflow-hidden rounded-sm border border-line bg-sunken ${FOCUS_RING.SURFACE} ${MOTION.COLORS} hover:border-line-strong`}
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element -- Vite SPA, no next/image available */}
                   <img src={item.thumbnailSrc} alt="" className="image-pixelated h-full w-full object-contain" />
                 </button>
                 <button

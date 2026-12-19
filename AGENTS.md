@@ -134,6 +134,16 @@ problem → prior art → options with tradeoffs → the owner decides → ADR i
 `docs/adr/` → phased plan → learning-log entry in `docs/learning-log/`.
 Research notes live in `docs/architecture/`.
 
+## Software factory
+
+Checks that keep agent-grown code from drifting live in `factory/README.md`:
+lint for the code rules, secret scan, referee files the builder cannot edit
+(`factory/referee.json`), the eval set from real failures
+(`factory/failures/`) and goal files (`factory/goals/`, skill
+`define-goal`). Every real bug fix adds a new `factory/failures/F-NNN.json`
+entry with the proof from `scripts/referee.ts prove`. Agents may create a new
+failure entry or an owner-approved goal, never change one.
+
 ## Future improvements
 
 Postponed ideas live in `docs/ai-notes/future-improvements/README.md` — an
@@ -155,6 +165,9 @@ Two layers, never mixed:
   drafts are given in chat only.
 
 ## Core rules (summary)
+
+The rules a linter can check fail CI (`apps/editor/eslint.config.mjs`, pinned by
+`apps/editor/src/lint/agents-rules.test.ts`). Run `pnpm -r lint` before committing.
 
 - **Canvas: Use Infinite Canvas pattern.** The `<canvas>` must track its parent container size (100%) using `ResizeObserver`. All drawing logic must use centered offsets instead of CSS centering to allow stable zooming.
 - **Component = JSX only.** All logic goes in `use*.hook.ts`

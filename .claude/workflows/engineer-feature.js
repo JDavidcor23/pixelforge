@@ -1,6 +1,6 @@
 export const meta = {
   name: 'engineer-feature',
-  description: 'Deep engineering research for one PixelForge feature request: frame, four verified research sweeps, three competing designs, one judged recommendation written as a brief',
+  description: 'Deep engineering research for one PixelForge feature request: frame and size the request, then verified research sweeps (2 medium, 4 large), competing designs (1 medium, 3 large) and one judged recommendation written as a brief',
   whenToUse: 'The owner asks PixelForge for a new capability that needs real game-engine engineering (lighting, physics, tilemaps, animation, audio, AI level generation, performance). Not for small UI tweaks or one-fix bugs.',
   phases: [
     { title: 'Frame', detail: 'restate the real problem and map where it lands in the code', model: 'sonnet' },
@@ -13,6 +13,13 @@ export const meta = {
 
 // Owner rule: every subagent runs on sonnet (weekly quota), never haiku, never omitted.
 const MODEL = 'sonnet'
+
+// Research scales with the request (software-factory brief: "scale process to request size").
+// small: no research (normal ODD). medium: one known technique in a contained area. large: the full loop.
+const SIZES = {
+  medium: { sweeps: 2, designs: 1 },
+  large: { sweeps: 4, designs: 3 },
+}
 
 const input = typeof args === 'string' ? { request: args } : (args || {})
 const request = String(input.request || '').trim()
@@ -37,6 +44,8 @@ const FRAME = {
   type: 'object',
   properties: {
     needs_research: { type: 'boolean' },
+    size: { type: 'string', enum: ['small', 'medium', 'large'] },
+    size_reason: str,
     skip_reason: str,
     problem: str,
     realistic_target: str,
@@ -54,7 +63,7 @@ const FRAME = {
       items: { type: 'object', properties: { key: str, lens: str }, required: ['key', 'lens'] },
     },
   },
-  required: ['needs_research', 'problem', 'realistic_target', 'touchpoints', 'constraints', 'research_questions', 'quality_bar', 'research_lenses'],
+  required: ['needs_research', 'size', 'size_reason', 'problem', 'realistic_target', 'touchpoints', 'constraints', 'research_questions', 'quality_bar', 'research_lenses'],
 }
 
 const RESEARCH = {
@@ -188,12 +197,23 @@ Stage: FRAME. You are read-only: never edit files.
 4. Write 5-8 sharp research questions the research sweeps must answer (techniques, costs, browser support, authoring UX, failure modes).
 5. Write the quality bar: what excellent looks like for the player and for the creator, with measurable targets (fps on a mid laptop and a mid phone browser, memory, load time, clicks to author).
 6. product_questions: only real product forks the owner must decide (scope, look and feel), never technical choices. Empty if none.
-7. research_lenses: exactly 4 independent research angles that together cover this request, each a different way of searching (who already shipped it, what research and talks say, what the platform or runtime allows, how creators and players experience it). For a classic engine feature, return these defaults unchanged; otherwise adapt them (for example, an AI agent that builds games needs angles like existing AI game builders, LLM generation research, agent harness engineering, and automated playtesting). Each needs a short kebab-case key and a one-paragraph lens.
+7. research_lenses: exactly 4 independent research angles, most important first (a medium run keeps only the first 2) that together cover this request, each a different way of searching (who already shipped it, what research and talks say, what the platform or runtime allows, how creators and players experience it). For a classic engine feature, return these defaults unchanged; otherwise adapt them (for example, an AI agent that builds games needs angles like existing AI game builders, LLM generation research, agent harness engineering, and automated playtesting). Each needs a short kebab-case key and a one-paragraph lens.
 Defaults: ${JSON.stringify(DEFAULT_SWEEPS)}
-Set needs_research=false only when this is a small UI tweak or a bug with one obvious fix, and give skip_reason.`, { label: 'frame', phase: 'Frame', schema: FRAME, model: MODEL })
+8. size, with a one-line size_reason:
+   - small: a UI tweak or a bug with one obvious fix. Set needs_research=false and give skip_reason.
+   - medium: one well-known technique in a contained area (one feature folder, no new runtime, no data format change), e.g. adding onion skinning to the existing timeline.
+   - large: a new runtime capability, a data format or persistence change, several areas, or no known technique, e.g. dynamic 2D lighting in the game preview.
+   When unsure between medium and large, pick large.`, { label: 'frame', phase: 'Frame', schema: FRAME, model: MODEL })
 
 if (!frame) throw new Error('Frame stage returned nothing; rerun the workflow')
-if (frame.needs_research === false) {
+const pickSize = () => {
+  if (input.size === 'small' || SIZES[input.size]) return input.size
+  if (frame.needs_research === false || frame.size === 'small') return 'small'
+  return SIZES[frame.size] ? frame.size : 'large'
+}
+const size = pickSize()
+log(`Request size: ${size}${input.size ? ' (set by the caller)' : ` (${frame.size_reason || 'no reason given'})`}`)
+if (size === 'small') {
   log(`No research needed: ${frame.skip_reason || 'small change'}`)
   return { skipped: true, reason: frame.skip_reason || '', frame }
 }
@@ -203,10 +223,11 @@ const frameJson = JSON.stringify(frame, null, 2)
 const proposed = (frame.research_lenses || [])
   .filter(l => l && l.key && l.lens && l.lens.length > 40)
   .filter((l, i, arr) => arr.findIndex(x => x.key === l.key) === i)
-const SWEEPS = proposed.length >= 3 ? proposed.slice(0, 4) : DEFAULT_SWEEPS
-if (proposed.length > 4) log(`Frame proposed ${proposed.length} lenses; kept the first 4: ${SWEEPS.map(s => s.key).join(', ')}`)
+const usableLenses = proposed.length >= 3
+const SWEEPS = (usableLenses ? proposed : DEFAULT_SWEEPS).slice(0, SIZES[size].sweeps)
+if (usableLenses && proposed.length > SWEEPS.length) log(`Frame proposed ${proposed.length} lenses; a ${size} run keeps the first ${SWEEPS.length}: ${SWEEPS.map(s => s.key).join(', ')}`)
 const rawLenses = (frame.research_lenses || []).length
-if (SWEEPS === DEFAULT_SWEEPS && rawLenses) log(`Frame proposed ${rawLenses} lenses but only ${proposed.length} were usable; using the defaults`)
+if (!usableLenses && rawLenses) log(`Frame proposed ${rawLenses} lenses but only ${proposed.length} were usable; using the defaults`)
 log(`Research lenses: ${SWEEPS.map(s => s.key).join(', ')}`)
 
 function verifyPrompt(s, res) {
@@ -281,7 +302,8 @@ const ANGLES = [
   { key: 'architecture-fit', angle: 'Architecture fit: the design that fits PixelForge\'s architecture and ADRs best (editor/runtime split, data-driven levels and assets, the Rust/Wasm core boundary), optimizing testability and long-term maintenance.' },
 ]
 
-const designs = (await parallel(ANGLES.map(a => () => agent(`${ROOT}
+const RUN_ANGLES = ANGLES.slice(0, SIZES[size].designs)
+const designs = (await parallel(RUN_ANGLES.map(a => () => agent(`${ROOT}
 
 Stage: DESIGN, angle "${a.key}". Read-only: never edit files; read the code you need to make the design concrete.
 ${a.angle}
@@ -296,7 +318,7 @@ Produce one concrete design: how it works step by step, exact touchpoints (path 
   .then(d => (d ? { angle: a.key, ...d } : null))))).filter(Boolean)
 
 if (!designs.length) throw new Error('No design survived; check the Research stage results')
-if (designs.length < ANGLES.length) log(`Only ${designs.length} of ${ANGLES.length} designs came back`)
+if (designs.length < RUN_ANGLES.length) log(`Only ${designs.length} of ${RUN_ANGLES.length} designs came back`)
 
 // ---------------------------------------------------------------- Decide + write the brief
 const decision = await agent(`${ROOT}
@@ -355,6 +377,7 @@ if (!decision) throw new Error('Decide stage returned nothing; designs are in th
 return {
   request,
   slug,
+  size,
   brief: decision,
   evidence_counts: { confirmed: confirmed.length, unverified: unverified.length, refuted: refuted.length },
   frame: { problem: frame.problem, realistic_target: frame.realistic_target, product_questions: frame.product_questions || [] },

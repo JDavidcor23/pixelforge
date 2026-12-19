@@ -19,6 +19,15 @@
             "command": "graphify hook-guard read"
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ \"${PIXELFORGE_REFEREE_UNLOCK:-}\" = 1 ] && exit 0; node --experimental-strip-types \"$CLAUDE_PROJECT_DIR/scripts/referee.ts\" guard || { echo 'referee guard failed to run, so this call is blocked (fail closed). The owner can fix it or relaunch with PIXELFORGE_REFEREE_UNLOCK=1.' >&2; exit 2; }"
+          }
+        ]
       }
     ]
   }

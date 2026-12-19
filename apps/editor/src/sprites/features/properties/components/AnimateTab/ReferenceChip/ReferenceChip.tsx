@@ -22,7 +22,6 @@ export const ReferenceChip = ({ reference, onOpenPicker }: ReferenceChipProps) =
   <button type="button" onClick={onOpenPicker} className={REFERENCE_CHIP(!!reference)}>
     {reference ? (
       <>
-        {/* eslint-disable-next-line @next/next/no-img-element -- Vite SPA, no next/image available */}
         <img
           src={reference.imageBase64}
           alt=""
