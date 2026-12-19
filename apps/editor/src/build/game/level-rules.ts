@@ -1,7 +1,7 @@
 import type { GameEventMap, Level, LevelOutcome, LevelRect, TypedBus } from '../types'
 
 /** Strict overlap: boxes that only share an edge (standing beside a hazard) do not touch. */
-function overlaps(a: LevelRect, b: LevelRect): boolean {
+export function overlaps(a: LevelRect, b: LevelRect): boolean {
   return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y
 }
 

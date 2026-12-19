@@ -7,6 +7,7 @@ export function bindGameCommands(
 ): Unsubscribe {
   const unsubscribers = [
     commands.on('load-level', (level) => game.loadLevel(level)),
+    commands.on('load-game', (loaded) => game.loadGame(loaded)),
     commands.on('pause', () => game.pause()),
     commands.on('resume', () => game.resume()),
     commands.on('restart', () => {
@@ -15,6 +16,7 @@ export function bindGameCommands(
     }),
     // Runs inside the click handler, so the browser accepts the fullscreen request.
     commands.on('fullscreen', () => game.toggleFullscreen()),
+    commands.on('card-continue', () => game.continueCard()),
   ]
 
   return () => unsubscribers.forEach((unsubscribe) => unsubscribe())

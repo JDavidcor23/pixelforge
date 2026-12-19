@@ -1,38 +1,53 @@
-import { ArrowUp, MessageSquare } from 'lucide-react'
+import { memo } from 'react'
 
+import { ChatActivityLine } from './ChatActivityLine/ChatActivityLine'
+import { ChatComposer } from './ChatComposer/ChatComposer'
+import { ChatHeader } from './ChatHeader/ChatHeader'
+import { ChatMessageList } from './ChatMessageList/ChatMessageList'
+import { ChatOfflineState } from './ChatOfflineState/ChatOfflineState'
+import { useChatBridge } from './useChatBridge.hook'
 import { BuildEmptyState } from '../../BuildEmptyState/BuildEmptyState'
+import { MessageSquare } from 'lucide-react'
 import { BUILD_SCREEN_COPY } from '@/constants/build-screen'
 
-/** Phase 1: layout only — the chat is not wired yet, so the input and send button stay disabled. */
-export function ChatTab() {
+/** Live chat with the local studio. Takes no props and subscribes to nothing from the game (ADR 0014). */
+function ChatTabView() {
+  const chat = useChatBridge()
+
   return (
     <div role="tabpanel" className="flex min-h-0 flex-1 flex-col">
-      <BuildEmptyState
-        icon={MessageSquare}
-        title={BUILD_SCREEN_COPY.CHAT_EMPTY_TITLE}
-        hint={BUILD_SCREEN_COPY.CHAT_EMPTY_HINT}
-      />
+      {chat.view === 'connecting' && (
+        <p role="status" className="flex flex-1 items-center justify-center text-ui text-muted">
+          {BUILD_SCREEN_COPY.CHAT_CONNECTING}
+        </p>
+      )}
 
-      <div className="flex items-center gap-2 bg-raised p-3">
-        <div className="flex flex-1 items-center rounded-lg bg-hover px-3 py-2">
-          <input
-            type="text"
-            disabled
-            placeholder={BUILD_SCREEN_COPY.CHAT_INPUT_PLACEHOLDER}
-            aria-label={BUILD_SCREEN_COPY.CHAT_INPUT_PLACEHOLDER}
-            className="w-full bg-transparent text-ui text-ink outline-none placeholder:text-subtle disabled:cursor-not-allowed"
-          />
-        </div>
-        <button
-          type="button"
-          disabled
-          aria-label={BUILD_SCREEN_COPY.CHAT_SEND}
-          title={BUILD_SCREEN_COPY.CHAT_SEND}
-          className="flex size-8 items-center justify-center rounded-lg bg-accent disabled:opacity-50"
-        >
-          <ArrowUp className="size-4 text-on-accent" aria-hidden />
-        </button>
-      </div>
+      {chat.view === 'offline' && <ChatOfflineState isRetrying={chat.isRetrying} onRetry={chat.retry} />}
+
+      {chat.view === 'ready' && (
+        <>
+          <ChatHeader game={chat.game} />
+          {chat.items.length === 0 ? (
+            <BuildEmptyState
+              icon={MessageSquare}
+              title={BUILD_SCREEN_COPY.CHAT_EMPTY_TITLE}
+              hint={BUILD_SCREEN_COPY.CHAT_EMPTY_HINT}
+            />
+          ) : (
+            <ChatMessageList items={chat.items} isBusy={chat.busy} />
+          )}
+          {!chat.isConnected && (
+            <p role="status" className="shrink-0 bg-raised px-3 py-1.5 text-2xs text-muted">
+              {BUILD_SCREEN_COPY.CHAT_RECONNECTING}
+            </p>
+          )}
+          <ChatActivityLine isBusy={chat.busy} kind={chat.activity} />
+        </>
+      )}
+
+      <ChatComposer isConnected={chat.isConnected} isBusy={chat.busy} onSend={chat.send} />
     </div>
   )
 }
+
+export const ChatTab = memo(ChatTabView)

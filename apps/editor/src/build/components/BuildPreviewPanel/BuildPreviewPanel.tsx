@@ -1,3 +1,5 @@
+import { GameOverlay } from '../BuildScreen/GameOverlay/GameOverlay'
+import { GameStatus } from '../BuildScreen/GameStatus/GameStatus'
 import { PreviewToolbar } from '../PreviewToolbar/PreviewToolbar'
 import { usePhaserGame } from '@/build/game/usePhaserGame.hook'
 
@@ -11,7 +13,10 @@ export function BuildPreviewPanel() {
   return (
     <section className="flex min-w-0 flex-1 flex-col">
       <PreviewToolbar />
-      <div ref={containerRef} className="relative min-h-0 flex-1 bg-sunken" />
+      <div ref={containerRef} className="relative min-h-0 flex-1 bg-sunken">
+        <GameOverlay />
+        <GameStatus />
+      </div>
     </section>
   )
 }
