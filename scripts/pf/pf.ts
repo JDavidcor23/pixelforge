@@ -14,7 +14,8 @@ import { parseGame } from '../../apps/editor/src/build/level/parse-game.ts'
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const PUBLIC_DIR = path.join(REPO, 'apps/editor/public')
-const DEV_URL = 'http://localhost:5173'
+/** The editor dev server; `PIXELFORGE_EDITOR_URL` moves it off 5173 when another checkout uses that port. */
+const DEV_URL = process.env.PIXELFORGE_EDITOR_URL ?? 'http://localhost:5173'
 const DEV_WAIT_MS = 30_000
 /** The dev server notices a newly published game folder a moment after the copy. */
 const SERVE_WAIT_MS = 10_000
@@ -74,7 +75,7 @@ async function isUp(): Promise<boolean> {
 async function ensureDevServer(): Promise<boolean> {
   if (await isUp()) return true
   const log = path.join(tmpdir(), 'pixelforge-dev.log')
-  const child = spawn('pnpm', ['--filter', '@pixelforge/editor', 'dev', '--strictPort'], {
+  const child = spawn('pnpm', ['--filter', '@pixelforge/editor', 'dev', '--port', new URL(DEV_URL).port || '5173', '--strictPort'], {
     cwd: REPO,
     detached: true,
     stdio: ['ignore', openSync(log, 'a'), openSync(log, 'a')],

@@ -1,18 +1,22 @@
 #!/usr/bin/env bash
 # Launch the isolated PixelForge studio (an interactive Claude Code instance with no memory).
-# Usage: harness/launch.sh <game-name> [--probe]
+# Usage: harness/launch.sh <game-name> [--probe | --chat]
+#   --chat  talk to the studio from the editor's Build chat instead of the terminal (harness/chat/).
 set -euo pipefail
 
-usage() { echo "Usage: harness/launch.sh <game-name> [--probe]" >&2; exit 2; }
+usage() { echo "Usage: harness/launch.sh <game-name> [--probe | --chat]" >&2; exit 2; }
 [ $# -ge 1 ] || usage
 NAME_RAW="$1"; shift
 PROBE=0
+CHAT=0
 for a in "$@"; do
   case "$a" in
     --probe) PROBE=1 ;;
+    --chat) CHAT=1 ;;
     *) usage ;;
   esac
 done
+[ "$PROBE" -eq 1 ] && [ "$CHAT" -eq 1 ] && usage
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -69,6 +73,19 @@ STUDIO_TOOLS="Read,Write,Edit,Glob,Grep,Bash,Task,Skill"
 
 cd "$RUN"
 
+# One studio per game folder: the terminal and the chat must never write the same game at once.
+# `exec` keeps this shell's PID, so the lock holds for the studio's whole life.
+LOCK_DIR="$RUN_ROOT/.locks"
+mkdir -p "$LOCK_DIR"
+LOCK="$LOCK_DIR/$NAME.pid"
+if [ "$PROBE" -eq 0 ]; then
+  if [ -f "$LOCK" ] && kill -0 "$(cat "$LOCK" 2>/dev/null)" 2>/dev/null; then
+    echo "Refusing: a studio for '$NAME' is already running (pid $(cat "$LOCK")). Close it first." >&2
+    exit 1
+  fi
+  echo "$$" > "$LOCK"
+fi
+
 if [ "$PROBE" -eq 1 ]; then
   # Deterministic: read the inventory Claude Code reports at startup (stream-json "init" event),
   # then ask one question the inventory cannot answer (auto memory in the system prompt).
@@ -81,6 +98,14 @@ if [ "$PROBE" -eq 1 ]; then
     --tools "$STUDIO_TOOLS" --output-format json < /dev/null > "$RUN/.probe-gate.json"
   python3 "$SCRIPT_DIR/probe-check.py" "$RUN/.probe.jsonl" "$TEMPLATE" "$RUN/.probe-gate.json"
   exit $?
+fi
+
+if [ "$CHAT" -eq 1 ]; then
+  # Chat history and session id live outside the run folder, where the studio cannot edit them.
+  export PIXELFORGE_CHAT_RUN="$RUN"
+  export PIXELFORGE_CHAT_STATE="$RUN_ROOT/.chat/$NAME"
+  export PIXELFORGE_STUDIO_TOOLS="$STUDIO_TOOLS"
+  exec node "$SCRIPT_DIR/chat/bridge.mjs"
 fi
 
 # shellcheck disable=SC2086

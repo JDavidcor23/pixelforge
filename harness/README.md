@@ -6,7 +6,17 @@ A template plus launcher for an isolated Claude Code instance (the "studio") tha
 ```
 harness/launch.sh <game-name>            # interactive studio on Opus
 harness/launch.sh <game-name> --probe    # isolation check (PASS/FAIL)
+harness/chat.sh <game-name>              # same studio, talked to from the editor's Build chat
 ```
+Only one studio may run per game folder (terminal or chat): the launcher keeps a PID lock in `$PIXELFORGE_STUDIO_ROOT/.locks/` and refuses a second one.
+
+## Chat from the editor (`harness/chat/`)
+`harness/chat.sh <game>` syncs the run folder like the terminal launch, then starts `bridge.mjs`, a small server on `127.0.0.1:5199` (`PIXELFORGE_CHAT_PORT`). It starts this checkout's editor if needed and opens `http://localhost:5173/build?game=<game>` (`PIXELFORGE_CHAT_OPEN=0` skips the browser; `PIXELFORGE_EDITOR_URL` moves the editor, and `pf` follows it, when another checkout already uses 5173 — the bridge refuses to point at another checkout's editor).
+- The bridge runs the user's own, unmodified `claude` with `-p --input-format stream-json --output-format stream-json`, the same isolation flags and env as the terminal launch, `--permission-mode acceptEdits` and `--allowedTools "Bash(pf:*)" <file tools>` (headless Claude ignores a folder's `permissions.allow` until the folder is trusted; the guard hook still bounds every call). Never `--bare`: that would drop the subscription login. PixelForge never reads, stores or forwards Claude credentials.
+- One Claude process serves every turn; the entry gate runs on each message and a refusal shows in the chat. The session id and the chat history live in `$PIXELFORGE_STUDIO_ROOT/.chat/<game>/`, outside the run folder, so a page reload or a bridge restart keeps the conversation (`--resume`).
+- Requests must come from the editor's origin to the bridge's own loopback host (DNS rebinding and other sites get 403): whatever reaches the bridge becomes the studio's prompt.
+- When `pf preview` publishes, the Build preview next to the chat loads the game.
+- Model: `PIXELFORGE_MODEL` (default `opus`). Tests: `node --test harness/chat/`.
 Run folder: `$PIXELFORGE_STUDIO_ROOT/<game-name>` (default `~/PixelForgeStudio/<game-name>`). Each launch re-syncs `CLAUDE.md`, `.claude/`, `bin/`, `NOTICE` from `harness/studio/` and never touches `design/`, `levels/` or `game.json`. Extra flags: `PIXELFORGE_CLAUDE_ARGS`.
 
 ## What isolation means
