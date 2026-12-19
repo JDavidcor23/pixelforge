@@ -51,3 +51,11 @@ export function getPixelCoreEnvOverride(): string | null {
 export function getStudioBridgeUrl(): string {
   return import.meta.env.VITE_STUDIO_BRIDGE_URL || 'http://127.0.0.1:5199'
 }
+
+/**
+ * The studio runs only on the owner's computer, next to the dev server. A deployed build never
+ * calls loopback (browsers prompt for local network access) unless it names a bridge URL.
+ */
+export function isStudioBridgeEnabled(): boolean {
+  return import.meta.env.DEV || Boolean(import.meta.env.VITE_STUDIO_BRIDGE_URL)
+}

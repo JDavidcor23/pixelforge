@@ -2,6 +2,7 @@ import { useCallback, useEffect, useReducer, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { shouldApplyPreview, withPreviewParams } from '@/build/game/game-source'
+import { isStudioBridgeEnabled } from '@/config/env'
 import { CHAT_BRIDGE_RETRY_MS } from '@/constants/build-screen'
 import { studioBridgeService } from '@/services/studio-bridge.service'
 import { chatReducer, INITIAL_CHAT_STATE, resolveChatView } from './chat-state'
@@ -36,6 +37,7 @@ export function useChatBridge() {
 
   const connect = useCallback(
     async (isForced: boolean) => {
+      if (!isStudioBridgeEnabled()) return dispatch({ type: 'offline' })
       if (isInFlightRef.current && !isForced) return
       const attempt = ++attemptRef.current
       const isCurrent = () => attempt === attemptRef.current
@@ -83,13 +85,14 @@ export function useChatBridge() {
 
   const isOffline = state.connection === 'offline'
   useEffect(() => {
-    if (!isOffline) return
+    if (!isOffline || !isStudioBridgeEnabled()) return
     const timer = window.setInterval(() => void connect(false), CHAT_BRIDGE_RETRY_MS)
     return () => window.clearInterval(timer)
   }, [isOffline, connect])
 
   const send = useCallback(
     async (text: string): Promise<StudioSendResult> => {
+      if (!isStudioBridgeEnabled()) return 'offline'
       const result = await studioBridgeService.sendMessage(text)
       if (result === 'offline') {
         closeEvents()
