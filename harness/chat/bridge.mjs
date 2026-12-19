@@ -341,7 +341,10 @@ async function main() {
     bridge.server.listen(config.port, '127.0.0.1', resolve)
   })
   const editorUp = await ensureEditor(config)
-  const page = `${config.editorUrl}/build?game=${config.game}`
+  // Before the first publish there is no game to load: open the empty Build screen, and the chat
+  // points the preview at the game when the studio publishes it.
+  const published = config.repo && existsSync(path.join(config.repo, 'apps/editor/public/games', config.game, 'game.json'))
+  const page = `${config.editorUrl}/build${published ? `?game=${config.game}` : ''}`
   if (editorUp) process.stdout.write(`Studio chat for "${config.game}" is ready. Open ${page} (Ctrl+C stops the studio).\n`)
   if (editorUp && process.env.PIXELFORGE_CHAT_OPEN !== '0') {
     spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [page], { stdio: 'ignore', detached: true }).unref()
