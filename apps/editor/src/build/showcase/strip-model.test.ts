@@ -23,8 +23,11 @@ describe('pieceChip', () => {
     expect(pieceChip(piece('hero', 'character', ['superseded', 'changes_requested']))).toBe('changes')
   })
 
-  it('an approved piece that a later change made stale needs a new look', () => {
-    expect(pieceChip(piece('hero', 'character', ['approved'], { stale: true }))).toBe('new')
+  it('an approved piece that a later change made stale asks for another look, never calling itself new', () => {
+    const stale = piece('hero', 'character', ['approved'], { stale: true })
+
+    expect(pieceChip(stale)).toBe('recheck')
+    expect(pendingCount([stale])).toBe(1)
   })
 
   it('a tampered newest version, or a failed drawing, is Fallida', () => {

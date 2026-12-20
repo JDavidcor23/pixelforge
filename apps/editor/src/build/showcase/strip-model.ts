@@ -4,20 +4,22 @@ import type { DraftPiece } from './draft-pieces'
 import type { PieceSummary } from '@/types/studio-chat.types'
 
 /** The chip a piece wears in the strip: its words are in `CHIP_COPY`, the dot's color is chosen by the tab. */
-export type PieceChip = 'new' | 'approved' | 'changes' | 'failed'
+/** `recheck`: approved, but a piece it depends on changed since, so it waits on another look from him. */
+export type PieceChip = 'new' | 'recheck' | 'approved' | 'changes' | 'failed'
 
 /** What the newest version says. A drawing that failed, or a version that changed after it was sealed, is `failed`. */
 export function pieceChip(piece: PieceSummary, hasFailedDrawing = false): PieceChip {
   const newest = piece.versions.find((entry) => entry.version === piece.latestVersion)
   if (hasFailedDrawing || newest?.status === 'tampered') return 'failed'
   if (newest?.status === 'changes_requested') return 'changes'
-  // An approved piece that a later change made stale needs a new look, so it waits on him again.
-  if (newest?.status === 'approved') return piece.stale ? 'new' : 'approved'
+  // An approved piece that a later change made stale needs another look, so it waits on him again.
+  if (newest?.status === 'approved') return piece.stale ? 'recheck' : 'approved'
   return 'new'
 }
 
 function waitsOnOwner(piece: PieceSummary): boolean {
-  return pieceChip(piece) === 'new'
+  const chip = pieceChip(piece)
+  return chip === 'new' || chip === 'recheck'
 }
 
 /** A piece not drawn yet: it waits on him only while its quote is unanswered. */

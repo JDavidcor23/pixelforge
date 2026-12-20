@@ -105,9 +105,10 @@ export const DRAFT_CHIP_COPY = {
   failed: 'No se pudo dibujar',
 } as const
 
-/** The four chips of a piece in the strip (text and a dot, never color alone). */
+/** The five chips of a piece in the strip (text and a dot, never color alone). */
 export const CHIP_COPY = {
   new: 'Nueva',
+  recheck: 'Revísala',
   approved: 'Aprobada',
   changes: 'Con cambios',
   failed: 'Fallida',

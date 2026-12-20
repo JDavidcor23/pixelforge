@@ -18,6 +18,7 @@ interface PieceTabProps {
 // "Con cambios" borrows the amber of the audio voice track: the tokens have no warning color yet (design-agent proposal).
 const CHIP_COLORS: Record<PieceChip, string> = {
   new: 'text-accent',
+  recheck: 'text-accent',
   approved: 'text-success',
   changes: 'text-track-voice',
   failed: 'text-danger',
