@@ -61,7 +61,19 @@ export const LEVEL_GRID = {
     SPAWN: 'P',
     GOAL: 'G',
     CHECKPOINT: 'C',
+    /** A coin (Slice 1 of the creative pipeline); it is air for geometry and becomes a level entity. */
+    COIN: 'o',
   },
+  /** Glyphs the pipeline reserves for later slices: the compiler rejects them with a teaching message. */
+  RESERVED_GLYPHS: ['K', 'D', '+', 'E', '?'],
+  RESERVED_GLYPH_MESSAGE: 'not supported yet, put it in design/wishlist.md',
+} as const
+
+/** Pickups and other things placed in a level (`Level.entities`). Slice 1 enables only the coin. */
+export const LEVEL_ENTITY_KINDS = ['coin'] as const
+
+export const ENTITY_CAPS = {
+  MAX_PER_LEVEL: 40,
 } as const
 
 /** Reachability checker (`validateLevel`). */

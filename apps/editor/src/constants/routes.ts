@@ -14,6 +14,9 @@ export const EDITOR_ROUTES = {
 /** Query param carrying the asset id for `/sprites?asset=<id>` and `/sounds?asset=<id>` deep links. */
 export const ASSET_DEEP_LINK_PARAM = 'asset'
 
+/** Query param carrying `<kind>/<id>@<version>` for `/sprites?gameAsset=...` and `/sounds?gameAsset=...` (a studio piece opened by hand). */
+export const GAME_ASSET_DEEP_LINK_PARAM = 'gameAsset'
+
 export const EDITOR_NAV_ITEMS: readonly EditorNavItem[] = [
   { href: EDITOR_ROUTES.SPRITES, label: 'Sprites', icon: Brush },
   { href: EDITOR_ROUTES.SOUNDS, label: 'Sounds', icon: AudioLines },
