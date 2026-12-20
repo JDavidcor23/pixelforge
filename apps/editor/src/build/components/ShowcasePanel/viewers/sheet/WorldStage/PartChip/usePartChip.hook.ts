@@ -13,8 +13,8 @@ interface UsePartChipParams {
 }
 
 /**
- * The chip's picture (its real cell, at most 2x and never wider than the chip) and how it lights its part: a mouse
- * lights it while pointing, the keyboard while focused, and a finger lights it with a tap and puts it out with another.
+ * The chip's picture (its real cell, at most 2x and never wider than the chip; a cell taller than the chip, like the
+ * background, is shown smaller) and how it lights its part: a mouse lights it while pointing, the keyboard while focused, and a finger lights it with a tap and puts it out with another.
  */
 export function usePartChip({ chip, image, onLight, onToggle }: UsePartChipParams) {
   const side = Math.max(chip.rect.w, chip.rect.h)

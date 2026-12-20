@@ -27,7 +27,7 @@ export function PartChip({ chip, image, isLit, onLight, onToggle }: PartChipProp
       onClick={part.handleClick}
       className={CHIP}
     >
-      <canvas ref={part.cell.canvasRef} width={part.cell.widthPx} height={part.cell.heightPx} aria-hidden className="image-pixelated" />
+      <canvas ref={part.cell.canvasRef} width={part.cell.widthPx} height={part.cell.heightPx} aria-hidden className="image-pixelated max-h-7 w-auto" />
       {chip.label}
     </button>
   )

@@ -19,7 +19,7 @@ interface PieceStripProps {
   onSelect: (piece: string) => void
 }
 
-const PENDING_PILL = `inline-flex h-9 items-center gap-2 rounded-full border border-accent/40 bg-accent/10 px-3.5 text-ui text-accent hover:bg-accent/20 @lg:h-8 ${FOCUS_RING.SURFACE}`
+const PENDING_PILL = `inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-2 rounded-full border border-accent/40 bg-accent/10 px-3.5 text-ui text-accent hover:bg-accent/20 @lg:h-8 ${FOCUS_RING.SURFACE}`
 
 /** The piece's name, how many wait on him, and every piece as a tab with its real art and a status chip. */
 export function PieceStrip({ pieces, drafts, selected, failedPieces, onSelect }: PieceStripProps) {

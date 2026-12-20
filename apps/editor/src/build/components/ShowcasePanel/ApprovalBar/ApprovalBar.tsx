@@ -33,8 +33,8 @@ const DOTS: Record<BarDot, string> = {
   danger: 'bg-danger',
 }
 
-const PRIMARY = `inline-flex h-10 items-center justify-center gap-2 rounded bg-accent px-5 text-ui font-semibold text-on-accent glow-accent transition-colors duration-150 ease-out-strong hover:bg-accent-strong motion-reduce:transition-none ${FOCUS_RING.RAISED} ${DISABLED_STATE}`
-const SECONDARY = `inline-flex h-10 items-center justify-center rounded border border-line-strong px-4 text-ui text-accent hover:bg-accent/10 ${FOCUS_RING.RAISED} ${DISABLED_STATE}`
+const PRIMARY = `inline-flex h-10 items-center justify-center gap-2 rounded bg-accent px-5 w-full @md:w-auto @md:min-w-0 @md:px-4 @3xl:px-5 text-ui font-semibold text-on-accent glow-accent transition-colors duration-150 ease-out-strong hover:bg-accent-strong motion-reduce:transition-none ${FOCUS_RING.RAISED} ${DISABLED_STATE}`
+const SECONDARY = `inline-flex h-10 items-center justify-center rounded border border-line-strong px-4 @md:px-3 @3xl:px-4 text-ui text-accent hover:bg-accent/10 ${FOCUS_RING.RAISED} ${DISABLED_STATE}`
 const TEXT_LINK = `inline-flex h-10 items-center gap-2 rounded px-2 text-ui text-muted underline-offset-4 hover:text-accent hover:underline ${FOCUS_RING.RAISED}`
 
 /**
@@ -52,22 +52,24 @@ export function ApprovalBar(props: ApprovalBarProps) {
           <ChangeRequestForm isBusy={bar.isInFlight} onSend={bar.handleSendChanges} onCancel={bar.handleCancelChanges} />
         </div>
       )}
-      <div className="flex flex-col items-stretch gap-2 px-4 py-3 @md:min-h-20 @md:flex-row @md:items-center @md:gap-4">
-        <div className="min-w-0">
-          <p className="flex items-center gap-2 text-ui font-semibold text-ink @md:text-base">
+      <div className="flex flex-col items-stretch gap-2 px-4 py-3 @md:min-h-20 @3xl:flex-row @3xl:items-center @3xl:gap-4">
+        <div className="min-w-0 @md:flex @md:items-center @md:gap-2 @3xl:block">
+          <p className="flex shrink-0 items-center gap-2 text-ui font-semibold text-ink @md:text-base @3xl:shrink">
             <span className={`size-2 shrink-0 rounded-full ${DOTS[view.dot]}`} aria-hidden />
             {view.label}
           </p>
-          <p className="text-2xs text-muted">{view.line}</p>
-          {view.costLine !== null && <p className="text-2xs text-subtle">{view.costLine}</p>}
+          <p title={view.line} className="min-w-0 flex-1 truncate text-2xs text-muted @3xl:flex-none">
+            {view.line}
+          </p>
+          {view.costLine !== null && <p className="truncate text-2xs text-subtle @md:shrink-0">{view.costLine}</p>}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 @md:ml-auto">
+        <div className="flex flex-wrap items-center gap-3 @md:flex-nowrap @md:justify-end @md:gap-2 @3xl:ml-auto @3xl:gap-3">
           <VersionToggle piece={piece} selected={version} onSelect={onSelectVersion} />
           {handEditHref !== null && (
-            <Link to={handEditHref} target="_blank" rel="noopener noreferrer" className={TEXT_LINK}>
+            <Link to={handEditHref} target="_blank" rel="noopener noreferrer" title={SHOWCASE_COPY.HAND_EDIT} className={TEXT_LINK}>
               <Pencil className="size-3.5" aria-hidden />
-              {SHOWCASE_COPY.HAND_EDIT}
+              <span className="sr-only @3xl:not-sr-only">{SHOWCASE_COPY.HAND_EDIT}</span>
             </Link>
           )}
           <button
