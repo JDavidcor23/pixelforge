@@ -7,6 +7,7 @@ import { pickAnimState, pickFacing } from '../sprites/anim-state'
 import { detectPlayerJump } from '../sprites/motion-events'
 import { buildPlayerBody } from '../sprites/player-body'
 import { itemAnimationKey, pickPlatformFrame, pickRuntimeArt, type RuntimeArt } from './asset-loader'
+import { coinHud } from './coin-hud'
 import { createCheckpointFlag, type CheckpointFlag } from './checkpoint-flag'
 import { createCheckpointTracker, type CheckpointTracker } from './checkpoints'
 import { gameBus } from './event-bus'
@@ -14,6 +15,7 @@ import { formatLevelLabel } from './level-label'
 import { toColor, toRgb } from './phaser-color'
 import { createLevelRules, type LevelRules } from './level-rules'
 import { createPlatformerController, type PlatformerController } from './platformer-controller'
+import { layoutBackground, pickSkyColor } from './theme-layout'
 import type { Level, LevelEntity, LevelPlayback, LevelPoint, LevelRect, LevelSceneData } from '../types'
 import type { LoadedPieces, PlayerBody } from '../types/runtime.types'
 import type { Facing, ThemeFrameName } from '../types/studio-assets.types'
@@ -177,15 +179,37 @@ export class LevelScene extends Phaser.Scene {
     if (!theme) return
     this.cameras.main.setBackgroundColor(theme.piece.envelope.brief.skyColor)
     if (theme.piece.sheet.frames.bg === undefined) return
+    const frame = this.textures.getFrame(theme.key, RUNTIME_ART.BACKGROUND_FRAME)
+    const { band, sky } = layoutBackground(
+      { width: BUILD_GAME.WIDTH, height: BUILD_GAME.HEIGHT },
+      { width: frame.width, height: frame.height },
+    )
+    const skyColor = this.readSkyColor(theme.key, frame.width)
+    if (skyColor !== undefined && sky.height > 0) {
+      this.add
+        .rectangle(sky.x, sky.y, sky.width, sky.height, toColor(skyColor))
+        .setOrigin(0, 0)
+        .setScrollFactor(0)
+    }
     this.background = this.add
-      .tileSprite(0, 0, BUILD_GAME.WIDTH, BUILD_GAME.HEIGHT, theme.key, 'bg')
+      .tileSprite(band.x, band.y, band.width, band.height, theme.key, RUNTIME_ART.BACKGROUND_FRAME)
       .setOrigin(0, 0)
       .setScrollFactor(0)
   }
 
+  /** The most common color of the background cell's top row, so the sky above the band continues it. */
+  private readSkyColor(key: string, cellWidth: number): string | undefined {
+    const row: string[] = []
+    for (let x = 0; x < cellWidth; x += 1) {
+      const pixel = this.textures.getPixel(x, 0, key, RUNTIME_ART.BACKGROUND_FRAME)
+      if (pixel) row.push(`#${pixel.color.toString(16).padStart(6, '0')}`)
+    }
+    return pickSkyColor(row)
+  }
+
   private scrollBackground() {
     const camera = this.cameras.main
-    this.background?.setTilePosition(camera.scrollX * RUNTIME_ART.BACKGROUND_SCROLL_FACTOR, camera.scrollY * RUNTIME_ART.BACKGROUND_SCROLL_FACTOR)
+    this.background?.setTilePosition(camera.scrollX * RUNTIME_ART.BACKGROUND_SCROLL_FACTOR, 0)
   }
 
   /**
@@ -257,8 +281,10 @@ export class LevelScene extends Phaser.Scene {
   private drawCoinCounter() {
     this.coinCounter = undefined
     if (this.collector.total('coin') === 0) return
+    const hud = coinHud(this.coinProgress(), BUILD_GAME.WIDTH)
     this.coinCounter = this.add
-      .text(COIN_COUNTER.X, COIN_COUNTER.Y, this.counterText(), { font: COIN_COUNTER.FONT, color: COIN_COUNTER.COLOR })
+      .text(hud.x, hud.y, hud.text, { font: COIN_COUNTER.FONT, color: COIN_COUNTER.COLOR })
+      .setOrigin(hud.originX, 0)
       .setScrollFactor(0)
   }
 
@@ -271,15 +297,15 @@ export class LevelScene extends Phaser.Scene {
     return this.add.circle(entity.x, entity.y, COIN.FALLBACK_RADIUS, toColor(COIN.FALLBACK_COLOR))
   }
 
-  private counterText(): string {
-    return `${COIN_COUNTER.LABEL} ${this.collector.collectedCount('coin')}/${this.collector.total('coin')}`
+  private coinProgress() {
+    return { collected: this.collector.collectedCount('coin'), total: this.collector.total('coin') }
   }
 
   private collectEntities(player: LevelRect) {
     const collected = this.collector.step(player)
     if (collected.length === 0) return
     collected.forEach((index) => this.coinMarks[index].destroy())
-    this.coinCounter?.setText(this.counterText())
+    this.coinCounter?.setText(coinHud(this.coinProgress(), BUILD_GAME.WIDTH).text)
   }
 
   private enterGameLevel(playback: LevelPlayback) {
