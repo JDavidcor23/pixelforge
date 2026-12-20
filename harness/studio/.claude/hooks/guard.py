@@ -38,10 +38,10 @@ PF_SUBCOMMANDS = {"compile", "check", "preview", "art", "propose", "status", "qu
 PIECE_KINDS = ("story", "character", "items", "theme", "music", "sfx")
 ASSETS_DIR = "assets"
 # Files the builder writes by hand. Everything else in a version folder (sheet.*, contact.png, proposal.json) is made by pf.
-DRAFT_SOURCE_FILES = ("piece.json", "source.json", "song.json", "sfx.json")
+DRAFT_SOURCE_FILES = ("piece.json", "source.json", "song.json", "sfx.json", "draw_request.json")
 SEAL_FILE = "proposal.json"
 ASSET_FILE_PATTERN = re.compile(
-    r"assets/(?P<kind>[a-z]+)/(?P<id>[a-z0-9-]+)/v(?P<version>[0-9]+)/(?P<name>[a-z]+\.json)"
+    r"assets/(?P<kind>[a-z]+)/(?P<id>[a-z0-9-]+)/v(?P<version>[0-9]+)/(?P<name>[a-z_]+\.json)"
 )
 VERSION_FLAG = "--version"
 FORCE_FLAG = "--force"
@@ -123,7 +123,7 @@ def check_assets_write(root: str, candidate: str) -> None:
         return
     match = ASSET_FILE_PATTERN.fullmatch(written)
     if not match or match["kind"] not in PIECE_KINDS or match["name"] not in DRAFT_SOURCE_FILES:
-        deny(f"{candidate}: the studio writes only assets/<kind>/<id>/v<N>/piece.json, source.json, song.json or sfx.json, "
+        deny(f"{candidate}: the studio writes only assets/<kind>/<id>/v<N>/piece.json, source.json, song.json, sfx.json or draw_request.json, "
              "in lowercase. Baked files and the seal are made by `pf`.")
     folder = os.path.join(root, os.path.dirname(written))
     if os.path.lexists(os.path.join(folder, SEAL_FILE)):

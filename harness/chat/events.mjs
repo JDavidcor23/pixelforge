@@ -16,6 +16,9 @@ const PREVIEW_URL = /\/build\?game=([a-z0-9]+(?:-[a-z0-9]+)*)/
 const MARKER_LINE = /^PIXELFORGE_SHOWCASE (\{.*\})$/
 const MARKER_PIECE = /^[a-z]+\/[a-z0-9]+(?:-[a-z0-9]+)*$/
 const MARKER_KEYS = ['piece', 'version']
+/** `pf quote` adds `needs: "spend"`: the studio asks the owner to approve a drawing cost, nothing was sealed. */
+const SPEND_MARKER_KEYS = ['needs', 'piece', 'version']
+const SPEND_NEEDS = 'spend'
 const BLOCKED_PREFIX = 'UserPromptSubmit operation blocked by hook:'
 
 /** Which activity a tool call means for the owner. Unknown tools read as "thinking". */
@@ -46,7 +49,7 @@ export function previewSlugFrom(text) {
 
 /**
  * The pieces `pf propose` announced in a tool result: one `PIXELFORGE_SHOWCASE {"piece":"character/hero","version":2}`
- * line each. Only a hint: the bridge re-reads the folder before it tells anyone, so a forged line proves nothing.
+ * line each, and the drafts `pf quote` wants priced (`{"needs":"spend","piece":...,"version":...}`). Only a hint: the bridge re-reads the folder before it tells anyone, so a forged line proves nothing.
  */
 export function showcaseMarkersFrom(text) {
   const found = []
@@ -59,10 +62,12 @@ export function showcaseMarkersFrom(text) {
     } catch {
       continue
     }
-    const exact = marker && typeof marker === 'object' && !Array.isArray(marker) && Object.keys(marker).sort().join() === MARKER_KEYS.join()
-    const known = exact && typeof marker.piece === 'string' && PIECE_KINDS.includes(marker.piece.split('/')[0])
+    const isObject = marker && typeof marker === 'object' && !Array.isArray(marker)
+    const keys = isObject ? Object.keys(marker).sort().join() : ''
+    const spend = keys === SPEND_MARKER_KEYS.join() && marker.needs === SPEND_NEEDS
+    const known = (spend || keys === MARKER_KEYS.join()) && typeof marker.piece === 'string' && PIECE_KINDS.includes(marker.piece.split('/')[0])
     if (known && MARKER_PIECE.test(marker.piece) && Number.isInteger(marker.version) && marker.version >= 1) {
-      found.push({ kind: 'showcase', piece: marker.piece, version: marker.version })
+      found.push({ kind: spend ? 'spend' : 'showcase', piece: marker.piece, version: marker.version })
     }
   }
   return found
@@ -77,7 +82,7 @@ export function refusalReason(text) {
 /**
  * Translates one stream-json event from `claude -p --output-format stream-json` into chat events:
  *   { kind: 'session', id } | { kind: 'text', text } | { kind: 'activity', activity }
- *   { kind: 'published', slug } | { kind: 'showcase', piece, version } | { kind: 'refused', reason } | { kind: 'turn-end', error }
+ *   { kind: 'published', slug } | { kind: 'showcase' | 'spend', piece, version } | { kind: 'refused', reason } | { kind: 'turn-end', error }
  */
 export function mapClaudeEvent(event) {
   if (!event || typeof event !== 'object') return []
