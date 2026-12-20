@@ -20,7 +20,7 @@ interface ApprovalBarProps {
   onSelectVersion: (version: number) => void
 }
 
-const PRIMARY = `flex h-9 flex-1 items-center justify-center gap-2 rounded-lg bg-accent px-4 text-ui font-semibold text-on-accent transition-transform duration-100 ease-out-strong hover:bg-accent-strong active:scale-[0.98] motion-reduce:transition-none sm:flex-none ${FOCUS_RING.RAISED} ${DISABLED_STATE}`
+const PRIMARY = `flex h-9 flex-1 items-center justify-center gap-2 rounded-lg bg-accent px-4 text-ui font-semibold text-on-accent transition-transform duration-100 ease-out-strong hover:bg-accent-strong active:scale-98 motion-reduce:transition-none sm:flex-none ${FOCUS_RING.RAISED} ${DISABLED_STATE}`
 const SECONDARY = `flex h-9 flex-1 items-center justify-center gap-2 rounded-lg border border-line-strong px-4 text-ui text-ink hover:bg-hover sm:flex-none ${FOCUS_RING.RAISED} ${DISABLED_STATE}`
 const TEXT_LINK = `flex h-9 items-center gap-2 rounded-lg px-3 text-ui text-muted hover:text-accent ${FOCUS_RING.RAISED}`
 

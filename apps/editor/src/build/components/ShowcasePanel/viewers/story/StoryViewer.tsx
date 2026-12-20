@@ -11,7 +11,7 @@ export function StoryViewer({ piece, data }: ViewerProps) {
       <p className="font-mono text-3xs uppercase text-muted">{SHOWCASE_COPY.STORY_LABEL}</p>
       <h2 className="text-title text-ink">{piece.title}</h2>
       {text.split('\n').map((paragraph, index) => (
-        <p key={index} className="text-ui text-muted">
+        <p key={`-`} className="text-ui text-muted">
           {paragraph}
         </p>
       ))}
