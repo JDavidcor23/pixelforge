@@ -9,8 +9,13 @@ describe('stageLayout', () => {
     expect(stageLayout(32, null, 100)).toEqual({ scale: 2, widthPx: 64, heightPx: 64, frameX: 0, frameY: 0 })
   })
 
+  it('never grows taller than the stage cap, so a wide panel does not push the controls off the screen', () => {
+    expect(stageLayout(32, null, 2000)).toEqual({ scale: 8, widthPx: 256, heightPx: 256, frameX: 0, frameY: 0 })
+    expect(stageLayout(64, null, 2000)).toEqual({ scale: 4, widthPx: 256, heightPx: 256, frameX: 0, frameY: 0 })
+  })
+
   it('over a background the stage is as big as the background and the character stands at the bottom, centered', () => {
-    expect(stageLayout(32, 64, 600)).toEqual({ scale: 8, widthPx: 512, heightPx: 512, frameX: 16, frameY: 32 })
+    expect(stageLayout(32, 64, 600)).toEqual({ scale: 4, widthPx: 256, heightPx: 256, frameX: 16, frameY: 32 })
     expect(stageLayout(32, 64, 200)).toEqual({ scale: 2, widthPx: 128, heightPx: 128, frameX: 16, frameY: 32 })
   })
 

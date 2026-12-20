@@ -26,6 +26,8 @@ export function useApprovalBar({ piece, version, controller, isLoading }: UseApp
   const pill = versionPill(piece, version)
   const isInFlight = state.status === 'in_flight'
   const isBlocked = isLoading || isInFlight
+  // The controller ignores a second click on an action that is done, so the button says so.
+  const doneAction = state.status === 'done' ? state.action : null
 
   const closeForm = () => {
     setIsFormOpen(false)
@@ -45,9 +47,9 @@ export function useApprovalBar({ piece, version, controller, isLoading }: UseApp
     pill,
     isFormOpen,
     isInFlight,
-    isApproveChecked: availability.isApproved || (state.status === 'done' && state.action === 'approve'),
-    isApproveDisabled: isBlocked || !availability.canApprove,
-    isRequestDisabled: isBlocked || !availability.canRequestChanges,
+    isApproveChecked: availability.isApproved || doneAction === 'approve',
+    isApproveDisabled: isBlocked || !availability.canApprove || doneAction === 'approve',
+    isRequestDisabled: isBlocked || !availability.canRequestChanges || doneAction === 'request_changes',
     requestChangesRef,
     doneCopy,
     errorCopy: pill === 'tampered' ? SHOWCASE_COPY.ERROR_TAMPERED : approvalErrorCopy(state.status === 'idle' ? state.error : null),

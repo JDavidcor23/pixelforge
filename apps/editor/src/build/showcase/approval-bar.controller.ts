@@ -38,7 +38,8 @@ function toRequest(input: ApprovalBarInput, actionId: string): ActionRequest {
 
 /**
  * The approval bar's small state machine: idle, in flight, done. One click builds one request with one `actionId`
- * and is the only one in the air; a click while one is in flight, or after it was done, does nothing. An error goes
+ * and is the only one in the air; a click while one is in flight, or on an action that is already done, does
+ * nothing (the other action can still be sent: he approved, then changed his mind). An error goes
  * back to idle (carrying the error) so the owner can click again, which is a new request with a new id.
  */
 export function createApprovalBarController({ post, newActionId, onStale }: ApprovalBarDeps): ApprovalBarController {
@@ -68,7 +69,7 @@ export function createApprovalBarController({ post, newActionId, onStale }: Appr
     },
 
     async submit(input) {
-      if (state.status !== 'idle') return
+      if (state.status === 'in_flight' || (state.status === 'done' && state.action === input.action)) return
       if (input.action === 'request_changes' && (input.note ?? '').trim() === '') {
         setState({ status: 'idle', error: 'invalid' })
         return

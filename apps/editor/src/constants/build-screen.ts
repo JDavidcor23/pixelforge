@@ -117,6 +117,8 @@ export const SHEET_VIEW = {
   SCALES: [8, 4, 2, 1],
   /** The motion a character sheet opens on. */
   DEFAULT_MOTION: 'idle',
+  /** A character's stage is never taller than this, so a wide panel does not push the controls out of view. */
+  STAGE_MAX_PX: 384,
   /** Gallery cells (items, theme) draw at most this wide, in sheet pixels times scale. */
   GALLERY_CELL_MAX_PX: 96,
   /** The theme rectangle used as the tileable background behind a character. */

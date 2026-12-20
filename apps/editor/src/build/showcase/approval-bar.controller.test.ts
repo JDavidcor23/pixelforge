@@ -149,7 +149,18 @@ describe('approval bar controller', () => {
     expect(controller.getState()).toEqual({ status: 'idle', error: null })
   })
 
-  it('ignores a click after done until it is reset', async () => {
+  it('after one action is done, the other action can still be sent (approved, then changed his mind)', async () => {
+    const post = vi.fn(async (_request: ActionRequest) => OK)
+    const controller = createApprovalBarController({ post, newActionId: sequentialIds() })
+
+    await controller.submit(APPROVE)
+    await controller.submit({ piece: 'character/hero', version: 2, action: 'request_changes', note: 'bigger eyes' })
+
+    expect(post).toHaveBeenCalledTimes(2)
+    expect(post.mock.calls.map(([request]) => request.action)).toEqual(['approve', 'request_changes'])
+  })
+
+  it('ignores a click on the same action after it is done until it is reset', async () => {
     const post = vi.fn(async () => OK)
     const controller = createApprovalBarController({ post, newActionId: sequentialIds() })
 

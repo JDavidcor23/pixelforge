@@ -37,7 +37,7 @@ export interface GalleryCellData {
  */
 export function stageLayout(frameSide: number, backgroundSide: number | null, availableWidth: number): StageLayout {
   const side = Math.max(frameSide, backgroundSide ?? 0)
-  const scale = integerScale(side, availableWidth)
+  const scale = integerScale(side, Math.min(availableWidth, SHEET_VIEW.STAGE_MAX_PX))
   return {
     scale,
     widthPx: side * scale,
