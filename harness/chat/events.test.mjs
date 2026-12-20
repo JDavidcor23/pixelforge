@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { activityFor, isAllowedRequest, mapClaudeEvent, previewSlugFrom, refusalReason } from './events.mjs'
+import { activityFor, isAllowedRequest, mapClaudeEvent, previewSlugFrom, refusalReason, showcaseMarkersFrom } from './events.mjs'
 
 describe('mapClaudeEvent', () => {
   it('reads the session id from init', () => {
@@ -37,6 +37,65 @@ describe('mapClaudeEvent', () => {
   it('ignores unknown or malformed events', () => {
     assert.deepEqual(mapClaudeEvent(null), [])
     assert.deepEqual(mapClaudeEvent({ type: 'rate_limit_event' }), [])
+  })
+})
+
+describe('the showcase marker of pf propose', () => {
+  const marker = (piece, version) => `PIXELFORGE_SHOWCASE ${JSON.stringify({ piece, version })}`
+  const result = (text, extra = {}) => ({ type: 'user', message: { content: [{ type: 'tool_result', content: [{ type: 'text', text }], ...extra }] } })
+
+  it('turns the marker in a successful tool result into a showcase event', () => {
+    const text = `{"ok":true}\n${marker('character/hero', 2)}\n`
+    assert.deepEqual(mapClaudeEvent(result(text)), [{ kind: 'showcase', piece: 'character/hero', version: 2 }])
+    assert.deepEqual(mapClaudeEvent(result(marker('music/meadow', 1))), [{ kind: 'showcase', piece: 'music/meadow', version: 1 }])
+  })
+
+  it('reads string content too, and several markers in order', () => {
+    const event = { type: 'user', message: { content: [{ type: 'tool_result', content: `${marker('character/hero', 1)}\n${marker('items/pickups', 3)}` }] } }
+    assert.deepEqual(mapClaudeEvent(event), [
+      { kind: 'showcase', piece: 'character/hero', version: 1 },
+      { kind: 'showcase', piece: 'items/pickups', version: 3 },
+    ])
+  })
+
+  it('ignores a marker in an error result and in plain chat text', () => {
+    assert.deepEqual(mapClaudeEvent(result(marker('character/hero', 2), { is_error: true })), [])
+    const chat = { type: 'assistant', message: { content: [{ type: 'text', text: marker('character/hero', 2) }] } }
+    assert.deepEqual(mapClaudeEvent(chat), [{ kind: 'text', text: marker('character/hero', 2) }])
+  })
+
+  it('ignores markers that are not exactly one line of the contract', () => {
+    for (const text of [
+      'PIXELFORGE_SHOWCASE not json',
+      marker('level/one', 1),
+      marker('character/Hero', 1),
+      marker('character/../x', 1),
+      marker('character/hero', 0),
+      marker('character/hero', 1.5),
+      marker('character/hero', '2'),
+      `prefix ${marker('character/hero', 2)}`,
+      'PIXELFORGE_SHOWCASE {"piece":"character/hero","version":2,"extra":true}',
+    ]) {
+      assert.deepEqual(showcaseMarkersFrom(text), [], text)
+    }
+  })
+
+  it('reads a spend marker (what `pf quote` prints) as a spend hint, not as a showcase', () => {
+    const spend = (piece, version, needs = 'spend') => `PIXELFORGE_SHOWCASE ${JSON.stringify({ needs, piece, version })}`
+    assert.deepEqual(showcaseMarkersFrom(spend('character/hero', 3)), [{ kind: 'spend', piece: 'character/hero', version: 3 }])
+    assert.deepEqual(mapClaudeEvent(result(spend('theme/forest', 1))), [{ kind: 'spend', piece: 'theme/forest', version: 1 }])
+    assert.deepEqual(mapClaudeEvent(result(spend('character/hero', 3), { is_error: true })), [])
+    for (const text of [spend('character/hero', 3, 'money'), spend('level/one', 3), spend('character/hero', 0), `PIXELFORGE_SHOWCASE {"needs":"spend","piece":"character/hero"}`]) {
+      assert.deepEqual(showcaseMarkersFrom(text), [], text)
+    }
+  })
+
+  it('keeps reading the preview URL next to a marker', () => {
+    const text = `{"url":"http://localhost:5173/build?game=mi-juego"}\n${marker('character/hero', 2)}`
+    assert.deepEqual(mapClaudeEvent(result(text)), [
+      { kind: 'published', slug: 'mi-juego' },
+      { kind: 'showcase', piece: 'character/hero', version: 2 },
+    ])
   })
 })
 

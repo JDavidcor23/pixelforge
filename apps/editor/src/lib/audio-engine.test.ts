@@ -393,6 +393,65 @@ describe('AudioEngine', () => {
     })
   })
 
+  describe('playSynthOn', () => {
+    async function load() {
+      return (await import('@/lib/audio-engine')).playSynthOn
+    }
+    const asContext = () => mockCtxInstance as unknown as BaseAudioContext
+
+    it('builds the synth chain on the given context and connects it to the destination', async () => {
+      const playSynthOn = await load()
+      const destination = { connect: vi.fn() } as unknown as AudioNode
+
+      const source = playSynthOn(asContext(), TEST_PARAMS, destination, 2, 1)
+
+      const osc = mockCtxInstance.createOscillator.mock.results[0].value
+      expect(source).toBe(osc)
+      expect(osc.type).toBe('sawtooth')
+      expect(osc.frequency.setValueAtTime).toHaveBeenCalledWith(440, 2)
+      expect(osc.start).toHaveBeenCalledWith(2)
+      expect(osc.stop).toHaveBeenCalledWith(3)
+      const master = mockCtxInstance.createGain.mock.results[1].value
+      expect(master.gain.setValueAtTime).toHaveBeenCalledWith(0.8, 2)
+      expect(master.connect).toHaveBeenCalledWith(destination)
+    })
+
+    it('defaults to the context destination, the current time and the default duration', async () => {
+      const playSynthOn = await load()
+      mockCtxInstance.currentTime = 5
+
+      playSynthOn(asContext(), TEST_PARAMS)
+
+      const osc = mockCtxInstance.createOscillator.mock.results[0].value
+      expect(osc.start).toHaveBeenCalledWith(5)
+      expect(osc.stop).toHaveBeenCalledWith(6.1)
+      const master = mockCtxInstance.createGain.mock.results[1].value
+      expect(master.connect).toHaveBeenCalledWith(mockCtxInstance.destination)
+    })
+
+    it('uses a looping buffer source for white noise', async () => {
+      const playSynthOn = await load()
+
+      const source = playSynthOn(asContext(), NOISE_PARAMS, undefined, 0, 1)
+
+      expect(source).toBe(mockCtxInstance.createBufferSource.mock.results[0].value)
+      expect((source as unknown as { loop: boolean }).loop).toBe(true)
+      expect(mockCtxInstance.createOscillator).not.toHaveBeenCalled()
+    })
+
+    it('frees the nodes when the sound ends and never touches the shared analyser', async () => {
+      const playSynthOn = await load()
+
+      const source = playSynthOn(asContext(), TEST_PARAMS, undefined, 0, 1)
+      const master = mockCtxInstance.createGain.mock.results[1].value
+      source.onended?.(new Event('ended'))
+
+      expect(source.disconnect).toHaveBeenCalled()
+      expect(master.disconnect).toHaveBeenCalled()
+      expect(mockCtxInstance.createAnalyser).not.toHaveBeenCalled()
+    })
+  })
+
   describe('stopSynth', () => {
     it('stops and disconnects the current source', async () => {
       const engine = await getEngine()

@@ -16,6 +16,8 @@ import {
 } from '../../hooks/useSpriteEditorStore.hook'
 import { useDocumentPersistence } from '@/hooks/useDocumentPersistence.hook'
 import { useSpriteAssetDeepLink } from '@/hooks/useSpriteAssetDeepLink.hook'
+import { useGameAssetDeepLink } from '@/hooks/useGameAssetDeepLink.hook'
+import { useOpenGameSprite } from '@/sprites/hooks/useOpenGameSprite.hook'
 import { useAnimationJobRecovery } from '@/hooks/useAnimationJobRecovery.hook'
 import { useServerAnimationSync } from '@/hooks/useServerAnimationSync.hook'
 import { CANVAS_MIN_SIZE, RESIZABLE_PANELS, SPRITE_EDITOR_LAYOUT } from '@/constants'
@@ -34,6 +36,8 @@ export const useSpriteEditorLayout = () => {
   const docStatus = useDocStatus()
   const { isPersistent } = useDocumentPersistence()
   useSpriteAssetDeepLink()
+  const openGameSprite = useOpenGameSprite()
+  useGameAssetDeepLink(openGameSprite)
   useAnimationJobRecovery()
   useServerAnimationSync()
 

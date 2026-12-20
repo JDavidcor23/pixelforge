@@ -1,4 +1,6 @@
-import type { FailingJump, GameLevelRef, Level, LevelVerdict } from '../types'
+import type { FailingJump, GameLevelRef, GameManifest, Level, LevelVerdict } from '../types'
+import { formatPieceId, parsePieceId } from '../assets/piece-id'
+import type { PieceId, PieceKind } from '../types/studio-assets.types'
 import { compileGrid } from './compile-grid'
 import { parseGame } from './parse-game'
 import { measureJump, type JumpEnvelope } from './reachability'
@@ -52,8 +54,45 @@ function checkLevelFile(ref: GameLevelRef, readText: ReadText, envelope: JumpEnv
   return verdict
 }
 
-/** Checks a manifest and every level it lists; the first failing jump found is reported. */
-export function checkGame(manifestText: string, readText: ReadText): LevelVerdict {
+/** A piece a manifest points at: the field that names it and the `<kind>/<id>` it must be. */
+export interface PieceReference {
+  field: string
+  piece: PieceId
+}
+
+/** Every piece the manifest references, in manifest order. The kind comes from the field (`player` is a character). */
+export function gamePieceRefs(game: GameManifest): PieceReference[] {
+  const refs: PieceReference[] = []
+  const add = (field: string, kind: PieceKind, id: string | undefined) => {
+    if (id !== undefined) refs.push({ field, piece: formatPieceId(kind, id) })
+  }
+  add('player', 'character', game.player)
+  add('theme', 'theme', game.theme)
+  add('items', 'items', game.items)
+  add('music.title', 'music', game.music?.title)
+  for (const [levelId, song] of Object.entries(game.music?.levels ?? {})) add(`music.levels.${levelId}`, 'music', song)
+  for (const [event, effect] of Object.entries(game.sfx ?? {})) add(`sfx.${event}`, 'sfx', effect)
+  return refs
+}
+
+/** One error per reference that points at no piece, or at a piece of another kind. `existing` is every `<kind>/<id>` folder. */
+export function checkPieceRefs(game: GameManifest, existing: readonly PieceId[]): string[] {
+  return gamePieceRefs(game).flatMap(({ field, piece }) => {
+    if (existing.includes(piece)) return []
+    const wanted = parsePieceId(piece)
+    if (wanted === null) return []
+    const other = existing.map(parsePieceId).find((found) => found?.id === wanted.id)
+    return other
+      ? [`${field}: "${wanted.id}" is a ${other.kind} piece, but ${field} must be a ${wanted.kind} piece (${piece})`]
+      : [`${field}: there is no ${wanted.kind} piece "${wanted.id}" (expected assets/${wanted.kind}/${wanted.id})`]
+  })
+}
+
+/**
+ * Checks a manifest and every level it lists; the first failing jump found is reported. When `pieces` (the
+ * `<kind>/<id>` of every piece folder the game holds) is given, every piece reference must also resolve.
+ */
+export function checkGame(manifestText: string, readText: ReadText, pieces?: readonly PieceId[]): LevelVerdict {
   const json = parseJson(manifestText)
   if (!json.ok) return failed('File is not valid JSON')
   const parsed = parseGame(json.value)
@@ -70,5 +109,6 @@ export function checkGame(manifestText: string, readText: ReadText): LevelVerdic
     warnings.push(...verdict.warnings.map((warning) => `${label}: ${warning}`))
     failingJump ??= verdict.failingJump
   }
+  if (pieces !== undefined) errors.push(...checkPieceRefs(parsed.game, pieces))
   return { ok: errors.length === 0, errors, warnings, ...(failingJump && { failingJump }) }
 }

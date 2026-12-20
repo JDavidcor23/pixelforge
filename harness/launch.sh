@@ -71,6 +71,16 @@ export PIXELFORGE_GATE_DIR="$RUN_ROOT/.gate-runner"
 # Tool allowlist: the first wall. Hooks (gate, guard, automatic checks) are the second.
 STUDIO_TOOLS="Read,Write,Edit,Glob,Grep,Bash,Task,Skill"
 
+# A provider key never reaches a process the studio can read (see chat/scrub-env.sh). The chat bridge keeps only where
+# the key file is and the spend cap: it reads the key itself, when it calls the provider.
+# shellcheck source=chat/scrub-env.sh
+source "$SCRIPT_DIR/chat/scrub-env.sh"
+if [ "$CHAT" -eq 1 ]; then
+  scrub_provider_env keep-bridge
+else
+  scrub_provider_env all
+fi
+
 cd "$RUN"
 
 # One studio per game folder: the terminal and the chat must never write the same game at once.
@@ -105,7 +115,9 @@ if [ "$CHAT" -eq 1 ]; then
   export PIXELFORGE_CHAT_RUN="$RUN"
   export PIXELFORGE_CHAT_STATE="$RUN_ROOT/.chat/$NAME"
   export PIXELFORGE_STUDIO_TOOLS="$STUDIO_TOOLS"
-  exec node "$SCRIPT_DIR/chat/bridge.mjs"
+  # The bridge reads the piece files with the repo's TypeScript parsers, so Node registers the same resolve
+  # hooks `pf` uses before it loads the bridge (static imports run before any registration inside the file).
+  exec node --import "$REPO/scripts/pf/register-hooks.mjs" "$SCRIPT_DIR/chat/bridge.mjs"
 fi
 
 # shellcheck disable=SC2086

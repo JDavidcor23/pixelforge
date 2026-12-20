@@ -1,6 +1,28 @@
-import type { ChatAction, ChatState, ChatTranscriptItem, ChatView, StudioChatMessage } from '@/types/studio-chat.types'
+import { INITIAL_SHOWCASE_MODE, chooseGame, openShowcase, proposeToShowcase } from '@/build/showcase/showcase-mode'
+import { applyPieceStatus, applyShowcasePiece } from '@/build/showcase/pieces-state'
+import { applySpendEvent, INITIAL_SPEND_STATE, loadSpendSnapshot, type SpendState } from '@/build/showcase/spend-state'
+import type { ShowcaseModeState } from '@/build/showcase/showcase.types'
+import type {
+  ChatAction,
+  ChatState,
+  ChatTranscriptItem,
+  ChatView,
+  PieceSummary,
+  StudioChatMessage,
+  StudioPipelineEvent,
+} from '@/types/studio-chat.types'
 
-export const INITIAL_CHAT_STATE: ChatState = {
+/** The chat state plus what the showcase panel needs: the sealed pieces and which view is up (ADR 0014: all in one reducer). */
+export type StudioState = ChatState & ShowcaseModeState & { pieces: PieceSummary[]; spend: SpendState }
+
+/** Chat actions plus the showcase's: a piece event, or the owner moving between "Juego" and "Presentación". */
+export type StudioAction =
+  | ChatAction
+  | { type: 'pipeline-event'; event: StudioPipelineEvent }
+  | { type: 'showcase-open' }
+  | { type: 'showcase-choose-game' }
+
+export const INITIAL_CHAT_STATE: StudioState = {
   connection: 'connecting',
   hasLoaded: false,
   isRetrying: false,
@@ -8,6 +30,9 @@ export const INITIAL_CHAT_STATE: ChatState = {
   busy: false,
   activity: null,
   items: [],
+  pieces: [],
+  spend: INITIAL_SPEND_STATE,
+  ...INITIAL_SHOWCASE_MODE,
 }
 
 function toItem(message: StudioChatMessage): ChatTranscriptItem {
@@ -22,7 +47,28 @@ function mergeItems(current: ChatTranscriptItem[], incoming: ChatTranscriptItem[
   return [...current, ...fresh].sort((a, b) => a.ts - b.ts)
 }
 
-export function chatReducer(state: ChatState, action: ChatAction): ChatState {
+/** Takes only the view fields of a transition, so the rest of the chat state is never overwritten. */
+function withView(state: StudioState, { showcaseMode, manualGameChoice, pending }: ShowcaseModeState): StudioState {
+  return { ...state, showcaseMode, manualGameChoice, pending }
+}
+
+function applyPipelineEvent(state: StudioState, event: StudioPipelineEvent): StudioState {
+  if (event.type === 'piece-status') {
+    const pieces = applyPieceStatus(state.pieces, event)
+    return pieces === state.pieces ? state : { ...state, pieces }
+  }
+  // Spend events carry no piece summary: they only move the spend part, which the panel draws the card from.
+  if (event.type !== 'showcase') {
+    const spend = applySpendEvent(state.spend, event)
+    return spend === state.spend ? state : { ...state, spend }
+  }
+  const pieces = applyShowcasePiece(state.pieces, event.reason, event.piece)
+  // A hand edit is the owner's own doing: it updates the piece but never opens or badges the panel.
+  if (event.reason === 'edited') return { ...state, pieces }
+  return withView({ ...state, pieces }, proposeToShowcase(state).state)
+}
+
+export function chatReducer(state: StudioState, action: StudioAction): StudioState {
   switch (action.type) {
     case 'retry-started':
       return { ...state, isRetrying: true }
@@ -41,8 +87,19 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         busy,
         activity: busy ? state.activity : null,
         items: mergeItems(state.items, messages.map(toItem)),
+        pieces: action.state.pieces ?? [],
+        spend: loadSpendSnapshot(state.spend, action.state.spend),
       }
     }
+
+    case 'pipeline-event':
+      return applyPipelineEvent(state, action.event)
+
+    case 'showcase-open':
+      return withView(state, openShowcase(state).state)
+
+    case 'showcase-choose-game':
+      return withView(state, chooseGame(state).state)
 
     case 'event': {
       const { event, now } = action

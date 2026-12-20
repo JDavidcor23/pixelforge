@@ -2,6 +2,8 @@ import { GAME_FORMAT, GAME_PLAYBACK, GAME_SLUG_PATTERN, LEVEL_FORMAT } from '@/c
 import { PREVIEW_VERSION_PARAM } from '@/constants/build-screen'
 import { loadGame, loadLevel } from '../level/load-level'
 import type { BuildSource, LoadedBuildSource } from '../types'
+import type { LoadedGameWithAssets } from '../types/runtime.types'
+import { parseAssetRevisions } from './asset-loader'
 import type { StudioPreview } from '@/types/studio-chat.types'
 
 type FetchFn = Parameters<typeof loadLevel>[1]
@@ -11,6 +13,37 @@ export function resolveBuildSource(gameParam: string | null): BuildSource {
   if (gameParam === null) return { kind: 'level', url: LEVEL_FORMAT.DEFAULT_URL }
   if (!GAME_SLUG_PATTERN.test(gameParam)) return { kind: 'invalid', error: GAME_PLAYBACK.INVALID_SLUG_ERROR }
   return { kind: 'game', url: `${GAME_FORMAT.BASE_PATH}/${gameParam}/${GAME_FORMAT.MANIFEST}` }
+}
+
+/** `/games/x/game.json` is served from `/games/x`. */
+function baseUrlOf(manifestUrl: string): string {
+  return manifestUrl.slice(0, manifestUrl.lastIndexOf('/'))
+}
+
+/**
+ * Wraps a fetch so the manifest's raw body is kept as `loadGame` reads it: the parser drops the
+ * `assetRevisions` that `pf preview` adds to the published copy, and a second request would only repeat the download.
+ */
+function recordManifest(fetchFn: NonNullable<FetchFn>, manifestUrl: string) {
+  let body: unknown
+  const wrapped: NonNullable<FetchFn> = async (url) => {
+    const response = await fetchFn(url)
+    if (url !== manifestUrl) return response
+    return {
+      ok: response.ok,
+      status: response.status,
+      json: async () => {
+        body = await response.json()
+        return body
+      },
+    }
+  }
+  return { fetchFn: wrapped, manifest: () => body }
+}
+
+function readRevisions(manifest: unknown): Pick<LoadedGameWithAssets, 'assetRevisions'> {
+  const revisions = parseAssetRevisions(typeof manifest === 'object' && manifest !== null ? (manifest as { assetRevisions?: unknown }).assetRevisions : undefined)
+  return Object.keys(revisions).length > 0 ? { assetRevisions: revisions } : {}
 }
 
 /** Fetches and validates the source. Never throws: every failure becomes `{ kind: 'error' }`. */
@@ -25,10 +58,16 @@ export async function loadBuildSource(source: BuildSource, fetchFn?: FetchFn): P
         : { kind: 'error', message: result.error, source: source.url }
     }
 
-    const result = await loadGame(source.url, fetchFn)
-    return result.ok
-      ? { kind: 'game', loaded: { game: result.game, levels: result.levels } }
-      : { kind: 'error', message: result.error, source: source.url }
+    const recorder = recordManifest(fetchFn ?? fetch, source.url)
+    const result = await loadGame(source.url, recorder.fetchFn)
+    if (!result.ok) return { kind: 'error', message: result.error, source: source.url }
+    const loaded: LoadedGameWithAssets = {
+      game: result.game,
+      levels: result.levels,
+      baseUrl: baseUrlOf(source.url),
+      ...readRevisions(recorder.manifest()),
+    }
+    return { kind: 'game', loaded }
   } catch (error: unknown) {
     return { kind: 'error', message: error instanceof Error ? error.message : String(error), source: source.url }
   }

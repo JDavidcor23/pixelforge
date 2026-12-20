@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
+import { ENTITY_CAPS } from '@/constants/build-game'
 import { parseLevel } from './parse-level'
 
 function validLevel() {
@@ -48,6 +49,32 @@ describe('parseLevel', () => {
     const result = parseLevel(validLevel())
 
     expect(result.ok && Object.keys(result.level)).not.toContain('checkpoints')
+    expect(result.ok && Object.keys(result.level)).not.toContain('entities')
+  })
+
+  it('parses the shipped level to exactly its file, so adding entities changed nothing for it', () => {
+    const file = path.resolve(__dirname, '../../../public/levels/level-1.json')
+    const input = JSON.parse(readFileSync(file, 'utf8'))
+
+    expect(parseLevel(input)).toEqual({ ok: true, level: input })
+  })
+
+  it('reads entities and returns them', () => {
+    const input = { ...validLevel(), entities: [{ kind: 'coin', x: 100, y: 300 }, { kind: 'coin', x: 140.5, y: 300 }] }
+
+    expect(parseLevel(input)).toEqual({ ok: true, level: input })
+  })
+
+  it('keeps an empty entity list as it is', () => {
+    const input = { ...validLevel(), entities: [] }
+
+    expect(parseLevel(input)).toEqual({ ok: true, level: input })
+  })
+
+  it('accepts exactly the cap of entities', () => {
+    const entities = Array.from({ length: ENTITY_CAPS.MAX_PER_LEVEL }, (_, index) => ({ kind: 'coin', x: 10 + index * 10, y: 300 }))
+
+    expect(parseLevel({ ...validLevel(), entities }).ok).toBe(true)
   })
 
   it.each([
@@ -88,6 +115,28 @@ describe('parseLevel', () => {
       'a story without text',
       { ...validLevel(), story: { title: 'A', text: '' } },
       'Invalid level: story.text must be a non-empty string',
+    ],
+    ['entities that are not a list', { ...validLevel(), entities: {} }, 'Invalid level: entities must be a list'],
+    [
+      'an entity kind that is reserved for later',
+      { ...validLevel(), entities: [{ kind: 'enemy', x: 100, y: 300 }] },
+      'Invalid level: entities[0].kind must be one of: coin',
+    ],
+    ['an entity without a kind', { ...validLevel(), entities: [{ x: 100, y: 300 }] }, 'Invalid level: entities[0].kind must be one of: coin'],
+    [
+      'an entity with a text coordinate',
+      { ...validLevel(), entities: [{ kind: 'coin', x: '100', y: 300 }] },
+      'Invalid level: entities[0].x must be a number',
+    ],
+    [
+      'an entity outside the level',
+      { ...validLevel(), entities: [{ kind: 'coin', x: 100, y: 300 }, { kind: 'coin', x: 641, y: 300 }] },
+      'Invalid level: entities[1] must be inside the 640x360 level',
+    ],
+    [
+      'more entities than the cap',
+      { ...validLevel(), entities: Array.from({ length: ENTITY_CAPS.MAX_PER_LEVEL + 1 }, () => ({ kind: 'coin', x: 100, y: 300 })) },
+      `Invalid level: entities must have at most ${ENTITY_CAPS.MAX_PER_LEVEL} items`,
     ],
   ])('rejects %s with a clear error', (_case, input, error) => {
     expect(parseLevel(input)).toEqual({ ok: false, error })

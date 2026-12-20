@@ -11,7 +11,7 @@ Goal: split the owner's story into a few beats the player lives by playing, with
 - One question per turn, 2-4 options plus "other", your pick in one line, then stop.
 - If a beat can be a place, a hazard, a rhythm or a choice, do not write it as text. The level IS the lesson.
 - Story card = title + at most 2 short lines (aim for under 12 words per line). Intro and ending follow the same limit.
-- Card text is in the owner's language; JSON keys and file names stay in English.
+- Card text is in the owner's language; JSON keys and file names stay in English. The same holds for the story piece's `title`, `text` and `pillars`.
 - Only approved beats become cards. Draft in chat first.
 
 ## Question bank (one at a time)
@@ -78,6 +78,9 @@ Use the villain's mark across levels so the player recognises it before being to
 
 ## Handoff
 Write the cards yourself only after the beats are approved, from the beat sheet rows and the card voice. For a second opinion on story clarity, call the `reviewer` with the cards and these criteria.
+
+## Showing the story to the owner
+The story is the first piece he approves, before the hero. Write `assets/story/<id>/v<N>/piece.json` (`kind: "story"`, `files: []`, `brief`: `text` up to 2000 characters, and `pillars`), run `pf check` on it, then `pf propose story/<id>`, tell him in one line what to read in the panel, and STOP. His answer comes back as the panel's approval or as `Changes requested on story/<id> v<N>: <note>`; a change is a new version.
 
 ## References (craft only)
 Kishotenketsu four-act structure; environmental storytelling and the narrative-director role split in Claude-Code-Game-Studios (MIT, adapted).

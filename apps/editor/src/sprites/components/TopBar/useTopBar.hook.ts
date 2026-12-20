@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ChangeEvent } from 'react'
 
 import { useExport } from '@/sprites/features/properties/hooks/useExport.hook'
 import { useImportSpriteSheet } from '@/sprites/hooks/useImportSpriteSheet.hook'
+import { useSaveSpriteToGame } from '@/sprites/hooks/useSaveSpriteToGame.hook'
+import { useGameLink } from './useGameLink.hook'
 import {
   useCanRedo,
   useCanUndo,
@@ -15,6 +17,8 @@ import {
 import { useAssetsStore } from '@/stores/assets.store'
 import { nextUntitledName } from '@/lib/untitled-name'
 import { requestDuplicateAsset, requestNewSprite } from '@/services/document-asset-bus.service'
+import { clearGameSaveNotice, getGameSaveNotice, subscribeGameSaveNotice } from '@/services/game-asset-link.service'
+import { GAME_SAVE_NOTICE_STATUS } from '@/constants/game-asset-link'
 import { DEFAULT_ASSET_TYPE, RESIZABLE_PANELS } from '@/constants'
 import {
   FILE_MENU_DISMISS_KEY,
@@ -24,7 +28,14 @@ import {
   DUPLICATE_ERRORS,
   DUPLICATE_NAME_SUFFIX,
 } from '@/constants/file-menu'
-import type { AIGeneration, AssetType, DuplicateDialogProps, FileMenuActions, FileMenuEntry } from '@/types'
+import type {
+  AIGeneration,
+  AssetType,
+  DuplicateDialogProps,
+  FileMenuActions,
+  FileMenuEntry,
+  GameSaveNoticeProps,
+} from '@/types'
 
 /** File menu rows, in menubar order. Every action closes the menu after it runs. */
 export const buildFileMenuEntries = (actions: FileMenuActions): FileMenuEntry[] => {
@@ -32,7 +43,7 @@ export const buildFileMenuEntries = (actions: FileMenuActions): FileMenuEntry[] 
     action()
     actions.closeMenu()
   }
-  return [
+  const entries: FileMenuEntry[] = [
     {
       kind: FILE_MENU_ENTRY_KIND.ITEM,
       id: FILE_MENU_ITEM_IDS.NEW_SPRITE,
@@ -66,6 +77,20 @@ export const buildFileMenuEntries = (actions: FileMenuActions): FileMenuEntry[] 
       onSelect: runAndClose(actions.exportSpriteSheet),
     },
   ]
+  const { saveToGame, isSavingToGame = false } = actions
+  if (saveToGame) {
+    entries.push(
+      { kind: FILE_MENU_ENTRY_KIND.SEPARATOR, id: FILE_MENU_ITEM_IDS.SEPARATOR_GAME },
+      {
+        kind: FILE_MENU_ENTRY_KIND.ITEM,
+        id: FILE_MENU_ITEM_IDS.SAVE_TO_GAME,
+        label: isSavingToGame ? FILE_MENU_LABELS.SAVING_TO_GAME : FILE_MENU_LABELS.SAVE_TO_GAME,
+        disabled: isSavingToGame,
+        onSelect: isSavingToGame ? () => {} : runAndClose(saveToGame),
+      },
+    )
+  }
+  return entries
 }
 
 export const isMenuDismissKey = (key: string): boolean => key === FILE_MENU_DISMISS_KEY
@@ -181,6 +206,20 @@ export const useTopBar = () => {
   }, [])
   const toggleFileMenu = useCallback(() => setIsFileMenuOpen((open) => !open), [])
 
+  // Hand editing of a studio piece (plan section 5): File > Guardar en el juego only for a linked sprite, and
+  // the one notice for opening and saving. Both are inert unless the studio bridge is on.
+  const isLinkedToGame = useGameLink() !== null
+  const saveSpriteToGame = useSaveSpriteToGame()
+  const gameNotice = useSyncExternalStore(subscribeGameSaveNotice, getGameSaveNotice)
+  const isSavingToGame = gameNotice?.status === GAME_SAVE_NOTICE_STATUS.SAVING
+  const handleSaveToGame = useCallback(() => {
+    void saveSpriteToGame()
+  }, [saveSpriteToGame])
+  const gameSaveNoticeProps = useMemo<GameSaveNoticeProps | null>(
+    () => (gameNotice ? { ...gameNotice, onDismiss: clearGameSaveNotice } : null),
+    [gameNotice],
+  )
+
   const { openFilePicker } = importSpriteSheet
   const fileMenuEntries = useMemo(
     () =>
@@ -190,9 +229,20 @@ export const useTopBar = () => {
         openImportSpriteSheet: openFilePicker,
         exportFrame: handleExportFrame,
         exportSpriteSheet: handleExportSpriteSheet,
+        saveToGame: isLinkedToGame ? handleSaveToGame : undefined,
+        isSavingToGame,
         closeMenu: () => closeFileMenu(),
       }),
-    [handleOpenDuplicate, openFilePicker, handleExportFrame, handleExportSpriteSheet, closeFileMenu],
+    [
+      handleOpenDuplicate,
+      openFilePicker,
+      handleExportFrame,
+      handleExportSpriteSheet,
+      isLinkedToGame,
+      handleSaveToGame,
+      isSavingToGame,
+      closeFileMenu,
+    ],
   )
 
   useEffect(() => {
@@ -246,5 +296,6 @@ export const useTopBar = () => {
     handleImportFileSelected: importSpriteSheet.handleFileSelected,
     importDialogProps: importSpriteSheet.dialogProps,
     importFileErrorProps: importSpriteSheet.fileErrorProps,
+    gameSaveNoticeProps,
   }
 }

@@ -3,6 +3,9 @@ import type { ChangeEvent, FormEvent, KeyboardEvent, MouseEvent, RefObject } fro
 import type { AIAnimation, AssetType } from './ai-generation'
 import type { PixelBuffer } from './index'
 import type { FILE_MENU_ENTRY_KIND } from '@/constants/file-menu'
+import type { GAME_SAVE_NOTICE_STATUS } from '@/constants/game-asset-link'
+import type { GameAssetRef, PieceId } from '@/build/types/studio-assets.types'
+import type { WritebackRequest, WritebackResult } from './studio-chat.types'
 
 /** One row of the top bar File menu: an action, or a visual divider between groups. */
 export type FileMenuEntry =
@@ -11,6 +14,8 @@ export type FileMenuEntry =
       readonly id: string
       readonly label: string
       readonly onSelect: () => void
+      /** Shown dimmed and inert (a save to the game is running); the row stays so the menu does not jump. */
+      readonly disabled?: boolean
     }
   | { readonly kind: typeof FILE_MENU_ENTRY_KIND.SEPARATOR; readonly id: string }
 
@@ -20,6 +25,9 @@ export interface FileMenuActions {
   readonly openImportSpriteSheet: () => void
   readonly exportFrame: () => void
   readonly exportSpriteSheet: () => void
+  /** Present only for a sprite opened from the game: adds "Guardar en el juego". */
+  readonly saveToGame?: () => void
+  readonly isSavingToGame?: boolean
   readonly closeMenu: () => void
 }
 
@@ -136,4 +144,82 @@ export interface UseDuplicateDialogReturn {
 export interface DuplicateAssetRequest {
   readonly name: string
   readonly assetType: AssetType
+}
+
+// ── Hand editing of a studio piece (plan section 5, unit U9a) ───────────────
+
+/** Where a sprite came from: the game, the piece and the version the owner opened (the base of the next save). */
+export interface GameAssetLink {
+  readonly game: string
+  readonly piece: PieceId
+  readonly baseVersion: number
+}
+
+/** Sprite asset id -> its link. */
+export type GameAssetLinkMap = Readonly<Record<string, GameAssetLink>>
+
+/** The subset of `Storage` the link map needs, so tests pass a plain object. */
+export interface GameAssetLinkStorage {
+  getItem: (key: string) => string | null
+  setItem: (key: string, value: string) => void
+}
+
+export type GameSaveNoticeStatus = (typeof GAME_SAVE_NOTICE_STATUS)[keyof typeof GAME_SAVE_NOTICE_STATUS]
+
+/** What the notice shows; `canReturn` adds the "Volver al juego" action. */
+export interface GameSaveNoticeState {
+  readonly status: GameSaveNoticeStatus
+  readonly message: string
+  readonly detail: string | null
+  readonly canReturn: boolean
+}
+
+export interface GameSaveNoticeProps extends GameSaveNoticeState {
+  readonly onDismiss: () => void
+}
+
+export interface GameLinkChipProps {
+  readonly label: string
+  readonly title: string
+}
+
+/** Decides what the `?gameAsset=` deep link does on this render. */
+export type GameAssetDeepLinkPlan =
+  | { readonly kind: 'ignore' }
+  | { readonly kind: 'discard' }
+  | { readonly kind: 'open'; readonly ref: GameAssetRef; readonly key: string }
+
+export interface GameAssetDeepLinkInput {
+  readonly raw: string | null
+  readonly handledKey: string | null
+  readonly enabled: boolean
+}
+
+/** Side effects of opening a game sheet in the sprite editor, injected so the flow runs without a DOM. */
+export interface OpenGameSpriteDeps {
+  readonly waitUntilReady: () => Promise<void>
+  readonly fetchBlob: (path: string) => Promise<Blob | null>
+  readonly fetchGame: () => Promise<string | null>
+  readonly blobToDataUrl: (blob: Blob) => Promise<string>
+  readonly decodeSheet: (dataUrl: string, frameCount: number) => Promise<PixelBuffer[]>
+  readonly newSprite: () => void
+  readonly importAnimationFrames: (frames: PixelBuffer[], frameDurationMs: number) => void
+  /** Stores the sprite now, so it has an asset id to key the link by. */
+  readonly flush: () => void
+  readonly waitForOpenAssetId: () => Promise<string | null>
+  readonly saveLink: (assetId: string, link: GameAssetLink) => void
+}
+
+export type OpenGameSpriteResult =
+  | { readonly ok: true; readonly assetId: string; readonly link: GameAssetLink }
+  | { readonly ok: false }
+
+/** Side effects of saving the open sprite back to the game. */
+export interface SaveSpriteToGameDeps {
+  /** One PNG data URI per timeline frame, flattened. */
+  readonly collectFrames: () => string[]
+  readonly composeSheet: (frames: readonly string[]) => Promise<string>
+  readonly postWriteback: (request: WritebackRequest) => Promise<WritebackResult>
+  readonly createActionId: () => string
+  readonly saveLink: (assetId: string, link: GameAssetLink) => void
 }

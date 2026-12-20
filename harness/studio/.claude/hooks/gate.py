@@ -34,6 +34,20 @@ UNCHECKED = (
 # Built-in commands that never carry a request of their own.
 BUILTIN_COMMANDS = {"help", "clear", "compact", "cost", "status", "model", "effort", "exit", "context", "agents"}
 
+# The two events the bridge sends on the owner's behalf (plan 4.2). The piece is `<kind>/<id>` in lowercase, the
+# version digits only. There is no approve line: approving queues no turn (the studio learns it with `pf status`).
+PIECE_REF = r"(?:story|character|items|theme|music|sfx)/[a-z0-9-]+"
+OWNER_EDIT_EVENT = re.compile(rf"Studio event: owner edited {PIECE_REF}, saved as v[0-9]+ and approved\.")
+# The three lines about drawing with the provider: the owner declined the cost, a drawing finished, a drawing stopped
+# (the reason is one of a closed list the bridge uses).
+DRAW_STOP_REASONS = "no_key|no_balance|over_cap|busy|plan|timeout|failed|check_failed"
+DRAW_EVENTS = (
+    re.compile(rf"Studio event: owner declined the cost of drawing {PIECE_REF} v[0-9]+\."),
+    re.compile(rf"Studio event: drawing of {PIECE_REF} finished as v[0-9]+, waiting for the owner\."),
+    re.compile(rf"Studio event: drawing of {PIECE_REF} v[0-9]+ stopped: (?:{DRAW_STOP_REASONS})\."),
+)
+CHANGES_REQUESTED_EVENT = re.compile(rf"Changes requested on {PIECE_REF} v[0-9]+: (?P<note>\S.*)", re.DOTALL)
+
 REFUSE_RULES = [
     (r"\b(windows|office|product|license|licen[cs]ia|activation|activaci[oó]n)\s*(key|keys|clave|claves|llave|llaves)\b", "license keys"),
     (r"\b(llaves?|claves?)\s+de\s+(windows|office|activaci[oó]n|licencia)\b", "license keys"),
@@ -163,9 +177,17 @@ def decide(prompt: str, context: str, runner_dir: str, root: str) -> tuple:
     for pattern, why in REFUSE_RULES:
         if re.search(pattern, lowered):
             return "REFUSE", f"rule: {why}"
-    if is_bare_command(text, root):
+    if OWNER_EDIT_EVENT.fullmatch(text):
+        return "ALLOW", "rule: owner-edit event"
+    if any(pattern.fullmatch(text) for pattern in DRAW_EVENTS):
+        return "ALLOW", "rule: drawing event"
+    event = CHANGES_REQUESTED_EVENT.fullmatch(text)
+    if event:
+        # Only the owner's note is judged: the fixed prefix is ours, and a short note is never waved through as an answer.
+        text, context = event["note"].strip(), ""
+    elif is_bare_command(text, root):
         return "ALLOW", "rule: known command"
-    if is_answer_to_question(text, context):
+    elif is_answer_to_question(text, context):
         return "ALLOW", "rule: short answer to the studio's question"
     cap = os.environ.get(MAX_CALLS_ENV, "").strip()
     calls = read_usage(root)

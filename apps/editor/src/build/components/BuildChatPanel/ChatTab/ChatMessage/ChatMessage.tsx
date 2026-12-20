@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import { CircleAlert, Info } from 'lucide-react'
 
+import { formatChatEvent } from './chat-event'
 import { formatChatTime, splitInlineMarks, toIsoTime } from '../chat-format'
 import { BUILD_SCREEN_COPY } from '@/constants/build-screen'
 import type { StudioChatMessage } from '@/types/studio-chat.types'
@@ -8,9 +9,19 @@ import type { StudioChatMessage } from '@/types/studio-chat.types'
 function ChatMessageView({ message }: { message: StudioChatMessage }) {
   if (message.role === 'owner') {
     return (
-      <article className="max-w-xs self-end whitespace-pre-wrap break-words rounded-lg bg-hover px-3 py-2 text-ui text-ink">
+      <article className="relative max-w-xs self-end whitespace-pre-wrap break-words rounded-lg bg-hover px-3 py-2 text-ui text-ink">
         <span className="sr-only">{BUILD_SCREEN_COPY.CHAT_ROLE_OWNER}</span>
         {message.text}
+      </article>
+    )
+  }
+
+  if (message.role === 'event' && message.meta) {
+    const { text, tone } = formatChatEvent(message.meta)
+    return (
+      <article className="flex items-center justify-center gap-2 text-2xs text-muted">
+        <span className={`size-1.5 rounded-full ${tone === 'success' ? 'bg-success' : 'bg-accent'}`} aria-hidden />
+        {text}
       </article>
     )
   }

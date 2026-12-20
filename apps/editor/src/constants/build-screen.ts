@@ -76,6 +76,8 @@ export const STUDIO_BRIDGE_PATHS = {
   STATE: '/state',
   EVENTS: '/events',
   MESSAGE: '/message',
+  /** `GET /piece/<kind>/<id>/v<N>`: the validated `piece.json` of one sealed version (plan 4.2). */
+  PIECE: '/piece',
 } as const
 
 /** How often the chat looks for the bridge again while it is unreachable. */
@@ -97,3 +99,40 @@ export const CHAT_ACTIVITY_COPY: Record<StudioActivityKind, string> = {
 
 /** Query param bumped when the studio republishes the open game, so the preview reloads it. */
 export const PREVIEW_VERSION_PARAM = 'v'
+
+/** What the preview column shows over the game. The game is never unmounted: only these two views swap. */
+export const SHOWCASE_MODES = {
+  GAME: 'game',
+  SHOWCASE: 'showcase',
+} as const
+
+/** What the showcase asks of the game container: it pauses while the showcase is open and resumes after. */
+export const SHOWCASE_GAME_COMMANDS = {
+  OPEN: 'pause',
+  CLOSE: 'resume',
+} as const
+
+/** Sheet viewer: integer pixel scales, tried from the largest (plan D16: never a fractional scale). */
+export const SHEET_VIEW = {
+  SCALES: [8, 4, 2, 1],
+  /** The motion a character sheet opens on. */
+  DEFAULT_MOTION: 'idle',
+  /** A character's stage is never taller than this, so a wide panel does not push the controls out of view. */
+  STAGE_MAX_PX: 384,
+  /** Gallery cells (items, theme) draw at most this wide, in sheet pixels times scale. */
+  GALLERY_CELL_MAX_PX: 96,
+  /** The theme rectangle used as the tileable background behind a character. */
+  BACKGROUND_FRAME: 'bg',
+  REDUCED_MOTION_QUERY: '(prefers-reduced-motion: reduce)',
+} as const
+
+/** Keys the two tab strips answer to (WAI-ARIA tabs, roving tabindex). */
+export const TAB_KEYS = {
+  PREVIOUS: 'ArrowLeft',
+  NEXT: 'ArrowRight',
+  FIRST: 'Home',
+  LAST: 'End',
+} as const
+
+/** The order of the piece tabs: the studio's own review order (plan D9), cheap decisions first. */
+export const SHOWCASE_PIECE_ORDER = ['story', 'character', 'theme', 'music', 'items', 'sfx'] as const
