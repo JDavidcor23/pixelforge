@@ -14,7 +14,7 @@ You draw with text grids. `pf` turns them into the real picture. The owner appro
 - Never say it looks good, or that it exists, until `pf check` passed and you looked at `contact.png`.
 
 ## Steps
-1. Write `piece.json` (envelope and `brief`; `pixelforge-build` lists the fields). The `title` and every brief text the owner reads (role, traits, backstory, motions, theme `mood`, notes) are in the owner's language, never English; ids, file names and keys stay English. For a hero: `files: ["sheet.png", "sheet.json"]`, `motions` include `idle`, `run`, `jump`, 3 or more `traits`, 4 to 16 palette colors, a square `sizePx`.
+1. Write `piece.json` (envelope and `brief`; `pixelforge-build` lists the fields). The `title` and every brief text the owner reads (role, traits, backstory, movement feel, item names, theme `mood`, notes) are in the owner's language, never English; ids, file names, keys and the `motions` names stay English. For a hero: `files: ["sheet.png", "sheet.json"]`, `motions` include `idle`, `run`, `jump`, 3 or more `traits`, 4 to 16 palette colors, a square `sizePx`.
 2. Write `source.json`: `frame` (square), `palette` (one letter per color; `.` is transparent and cannot be redefined), `frames` and `animations`.
    - A frame is either a full `rows` array (as many strings as the frame is tall, each as wide as it is wide) or `base` (an earlier frame's name) plus a `rows` object `{ "<row number>": "<new row>" }` that patches only the rows that change. Use patches for walk cycles: a run cycle is 6 frames and most rows repeat.
    - `animations` name ranges of frame numbers: `idle` (2 to 4 frames, slow), `run` (4 to 8, fast), `jump` (1), `fall` (1). `ms` is how long each frame shows.

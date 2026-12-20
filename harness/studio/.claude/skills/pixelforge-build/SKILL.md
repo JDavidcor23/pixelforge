@@ -92,11 +92,11 @@ Kinds: `story`, `character` (the hero), `items`, `theme`, `music`, `sfx`. The id
 ## `piece.json`
 ```json
 { "formatVersion": 1, "kind": "character", "id": "hero", "version": 1,
-  "title": "Nico, forest messenger", "files": ["sheet.png", "sheet.json"], "dependsOn": [],
+  "title": "Nico, mensajero del bosque", "files": ["sheet.png", "sheet.json"], "dependsOn": [],
   "brief": { "role": "...", "backstory": "...", "traits": ["...", "...", "..."], "movementFeel": "...",
              "motions": ["idle", "run", "jump", "fall"], "palette": ["#1b1b2f", "#e84545", "#f2d1a0", "#5c6bc0"], "sizePx": [32, 32] } }
 ```
-A later version adds `"supersedes": <the older version number>`. `files` lists plain file names ending `.png` or `.json` (nothing else is ever published). `brief` is closed per kind and an unknown key is an error: `story` `{ text, pillars }`; `character` as above (3 or more traits, motions include idle, run, jump, 4 to 16 palette colors, a square `sizePx`); `items` `{ items: [{ id, name, behavior: "collect", sprite, runtimeSupported }] }`; `theme` `{ mood, palette, skyColor }`; `music` `{ mood, scene, loop: true, bpm, bars }`; `sfx` `{ event, description }`. `dependsOn` is `[{ "piece": "character/hero", "version": 2 }]`. `pf check` tells you the exact field of a mistake.
+The title and every brief text the owner reads are in his language (Spanish in this example); ids, keys, `motions`, `behavior` and `event` are fixed English words. A later version adds `"supersedes": <the older version number>`. `files` lists plain file names ending `.png` or `.json` (nothing else is ever published). `brief` is closed per kind and an unknown key is an error: `story` `{ text, pillars }`; `character` as above (3 or more traits, motions include idle, run, jump, 4 to 16 palette colors, a square `sizePx`); `items` `{ items: [{ id, name, behavior: "collect", sprite, runtimeSupported }] }`; `theme` `{ mood, palette, skyColor }`; `music` `{ mood, scene, loop: true, bpm, bars }`; `sfx` `{ event, description }`. `dependsOn` is `[{ "piece": "character/hero", "version": 2 }]`. `pf check` tells you the exact field of a mistake.
 
 ## Cards
 `story`, `intro` and `ending` cards are `{ "title", "text" }`: a short title and at most two short lines of text. The Build preview shows them before the level, before the first level (intro) and after the last (ending).
