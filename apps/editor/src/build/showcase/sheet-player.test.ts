@@ -7,7 +7,6 @@ import {
   currentFrame,
   frameCounter,
   initialPlayback,
-  integerScale,
   motionNames,
   selectMotion,
   stepPlayback,
@@ -15,21 +14,6 @@ import {
 } from './sheet-player'
 
 const sheet = validCharacterSheet()
-
-describe('integerScale', () => {
-  it('takes the largest of 8x, 4x, 2x, 1x that fits the stage, never a fraction', () => {
-    expect(integerScale(32, 1000)).toBe(8)
-    expect(integerScale(32, 255)).toBe(4)
-    expect(integerScale(32, 128)).toBe(4)
-    expect(integerScale(32, 127)).toBe(2)
-    expect(integerScale(32, 63)).toBe(1)
-  })
-
-  it('is 1 when even the frame itself does not fit (the canvas then scrolls, it is never squeezed)', () => {
-    expect(integerScale(64, 40)).toBe(1)
-    expect(integerScale(32, 0)).toBe(1)
-  })
-})
 
 describe('sheet playback', () => {
   it('lists the motions the sheet names', () => {

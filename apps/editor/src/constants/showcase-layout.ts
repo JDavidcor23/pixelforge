@@ -1,12 +1,14 @@
 /** Sizes and counts of the showcase panel's pixel art. Every scale is a whole number (plan D16). */
 export const SHOWCASE_SCALE = {
-  /** The hero on its stage is drawn at least this big when the stage is wide enough. */
-  HERO_MIN: 6,
+  /** The hero on its stage is drawn as big as the width allows, up to this (6x or more on any real panel). */
   HERO_MAX: 12,
   /** The hero and the items of the cast lineup share one scale. */
   CAST: 6,
-  /** A pose or part chip shows its picture at this scale. */
+  /** A pose or part chip shows its picture at this scale, and never wider than `CHIP_MAX_PX`. */
   CHIP: 2,
+  CHIP_MAX_PX: 48,
+  /** The item the owner tapped in the cast lineup is shown this big, spinning. */
+  CAST_FEATURE: 12,
   /** One cell of the numbered frame strip. */
   FRAME_CELL: 3,
   /** The mini level never draws bigger than this. */
@@ -20,6 +22,8 @@ export const WORLD_SCENE = {
   COLS: 10,
   ROWS: 6,
   /** Columns (from the left, 0-based) where the thin platforms start and how many tiles each one spans. */
+  /** How fast the far layers drift when nothing else moves, in art pixels per second. */
+  DRIFT_PX_PER_SECOND: 12,
   PLATFORMS: [
     { col: 2, row: 2, span: 2 },
     { col: 5, row: 3, span: 2 },
@@ -39,15 +43,15 @@ export const HERO_STAGE = {
 
 export const WAVEFORM = {
   COLUMNS: 160,
-  SAMPLE_RATE: 22_050,
   /** A bar of the waveform is at least this tall (a fraction of the canvas), so silence still shows a line. */
   MIN_BAR: 0.04,
-  PLAYHEAD_WIDTH_PX: 1,
 } as const
 
-/** The panel's pieces strip: below this container width the tabs scroll instead of sharing the row. */
+/** A piece tab's preview area, in pixels (the tab is `h-26`, 104 px, of art). */
+export const TAB_PREVIEW_AREA = { w: 136, h: 104 } as const
+
 export const STRIP = {
-  /** Distance a tab keeps from the edge when it is scrolled into view. */
+  /** The tab he picked is brought to the middle of the strip when the tabs scroll. */
   CENTER_INLINE: 'center',
 } as const
 
@@ -55,11 +59,6 @@ export const SPEND_UI = {
   /** Decimal places of a dollar amount. */
   USD_DECIMALS: 2,
   PERCENT: 100,
-} as const
-
-/** A mood is shown as long as the studio wrote it, up to this many characters. */
-export const MUSIC_UI = {
-  SECONDS_PER_MINUTE: 60,
 } as const
 
 /** How a sound effect recipe becomes the outline the panel draws (the same recipe the game plays). */
@@ -71,4 +70,10 @@ export const SFX_RENDER = {
   LCG_MULTIPLIER: 1_664_525,
   LCG_INCREMENT: 1_013_904_223,
   LCG_RANGE: 4_294_967_296,
+} as const
+
+/** The character's story card. */
+export const STORY_CARD = {
+  MAX_SWATCHES: 6,
+  MAX_TRAITS: 3,
 } as const

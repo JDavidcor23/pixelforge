@@ -1,13 +1,14 @@
+import { CastLineup } from './CastLineup/CastLineup'
 import { CharacterStage } from './CharacterStage/CharacterStage'
-import { SheetFacts } from './SheetFacts/SheetFacts'
-import { SheetGallery } from './SheetGallery/SheetGallery'
 import { useSheetViewer } from './useSheetViewer.hook'
+import { WorldStage } from './WorldStage/WorldStage'
+import { SHOWCASE_COPY } from '@/constants/showcase-copy'
 import type { SheetViewData } from '@/build/showcase/showcase.types'
 import type { ViewerProps } from '../viewer.types'
 
 /**
- * Character, items and theme share one viewer (plan D3): a character is a stage with motion controls, items and
- * theme are a gallery. The facts (traits, backstory) sit beside the stage when there is room.
+ * Character, items and theme share one viewer (plan D3), each with its own stage: the hero on the game's scene,
+ * the world built from the theme's cells, the cast side by side. A sketch wears a tag, never passes as final art.
  */
 export function SheetViewer({ piece, version, data, isVisible }: ViewerProps) {
   if (data.kind !== 'sheet') return null
@@ -22,17 +23,19 @@ interface SheetViewerBodyProps {
 }
 
 function SheetViewerBody({ piece, version, data, isVisible }: SheetViewerBodyProps) {
-  const { image, cells, facts, characterSheet } = useSheetViewer(data)
+  const stage = useSheetViewer(data)
+  const isSketch = data.envelope.generator?.provider === 'sketch'
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className={`grid grid-cols-1 gap-4 ${characterSheet === null ? '' : '@xl:grid-cols-[minmax(0,1fr)_16rem]'}`}>
-        {characterSheet !== null && (
-          <CharacterStage piece={piece} version={version} data={data} sheet={characterSheet} isVisible={isVisible} />
-        )}
-        <SheetFacts facts={facts} />
-      </div>
-      {cells.length > 0 && <SheetGallery cells={cells} image={image} />}
+    <div className="relative">
+      {isSketch && (
+        <span className="absolute top-2 left-2 z-10 rounded-full border border-ai/40 bg-ai/15 px-2 font-mono text-3xs uppercase text-ai-ink">
+          {SHOWCASE_COPY.SKETCH_TAG}
+        </span>
+      )}
+      {stage?.kind === 'character' && <CharacterStage piece={piece} version={version} data={data} sheet={stage.sheet} isVisible={isVisible} />}
+      {stage?.kind === 'theme' && <WorldStage piece={piece} data={data} sheet={stage.sheet} isVisible={isVisible} />}
+      {stage?.kind === 'items' && <CastLineup data={data} sheet={stage.sheet} isVisible={isVisible} />}
     </div>
   )
 }

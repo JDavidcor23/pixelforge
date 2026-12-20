@@ -18,24 +18,15 @@ export const SHOWCASE_COPY = {
   KIND_STORY: 'Historia',
   KIND_MUSIC: 'Música',
   KIND_SFX: 'Sonidos',
-  STATUS_PENDING: 'Pendiente',
-  STATUS_APPROVED: 'Aprobado',
-  STATUS_CHANGES: 'Cambios pedidos',
-  STATUS_STALE: 'Desactualizado',
-  STATUS_TAMPERED: 'Modificada',
   VERSION_LABEL: 'Versión',
   VERSION_ARIA: 'Versión {n}',
   VERSION_ITEM: 'v{n}',
-  MOTION_LABEL: 'Movimiento',
   FRAME_PREV: 'Cuadro anterior',
   FRAME_NEXT: 'Cuadro siguiente',
   FRAME_COUNTER: '{n}/{total}',
   PLAY: 'Reproducir',
   PAUSE: 'Pausar',
-  ON_BACKGROUND: 'Sobre el fondo',
   STAGE_ARIA: '{title}, {motion}, versión {n}',
-  TRAITS_LABEL: 'Cómo es',
-  BACKSTORY_LABEL: 'Su historia',
   STORY_LABEL: 'Historia',
   APPROVE: 'Me gusta',
   APPROVED_NOTE: 'El estudio lo verá en tu próximo mensaje.',
@@ -64,12 +55,9 @@ export const SHOWCASE_COPY = {
   DRAW_FOR_REAL_NOTE: 'Dibújalo de verdad con el generador de imágenes.',
   ALL_DONE: 'Todo listo',
   NEXT_PIECE: 'Ver la siguiente: {piece}',
-  NEXT_PIECE_FALLBACK: 'Ver la siguiente',
   RETRY_DRAW: 'Intentar de nuevo',
   REQUESTED_OVERLAY: 'Pediste: "{note}"',
   COST_LINE: 'Pedir cambios cuesta unos {usd} dólares',
-  PREVIOUS_VERSION: 'Anterior',
-  NEW_VERSION: 'Nueva',
   STORY_CARD: 'Su historia',
   RECOGNIZE: 'Cómo lo reconoces',
   PALETTE_LABEL: 'Colores',
@@ -83,12 +71,9 @@ export const SHOWCASE_COPY = {
   MUSIC_MOOD: 'Ánimo: {mood}',
   MUSIC_LOOPS: 'Se repite',
   MUSIC_ONCE: 'Una vez',
-  MUSIC_PLAY: 'Escuchar',
-  MUSIC_STOP: 'Parar',
   WAVE_ARIA: 'La forma del sonido de {title}',
   SFX_WHEN: 'Cuándo suena',
   SFX_LISTEN: 'Escuchar',
-  FULL_SCENE_ARIA: '{title}, escena del juego',
 } as const
 
 /** The four chips of a piece in the strip (text and a dot, never color alone). */
@@ -127,15 +112,6 @@ export const SPEND_COPY = {
     generic: 'Algo salió mal al dibujar.',
   },
 } as const
-
-/** What the theme sheet viewer calls each rectangle; a name not listed here shows as written. */
-export const THEME_FRAME_LABELS: Readonly<Record<string, string>> = {
-  solid: 'Bloque',
-  thin: 'Viga',
-  spikes: 'Pinchos',
-  goal: 'Meta',
-  bg: 'Fondo',
-}
 
 /** Quick ideas under "Quiero cambios". Their labels are joined into the note the studio reads. */
 export const CHANGE_CHIPS = [
