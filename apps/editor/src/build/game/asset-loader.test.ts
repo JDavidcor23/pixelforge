@@ -4,7 +4,7 @@ import { validCharacterSheet, validGameV2, validItemsSheet, validPiece, validSon
 import { parseGame } from '../level/parse-game'
 import type { GameManifest } from '../types'
 import type { TextureSink, TextureSource } from '../types/runtime.types'
-import { loadGamePieces, parseAssetRevisions, planAssetLoads, planSheetAnimations } from './asset-loader'
+import { itemAnimationKey, loadGamePieces, parseAssetRevisions, pickPlatformFrame, pickRuntimeArt, planAssetLoads, planSheetAnimations } from './asset-loader'
 
 const BASE = '/games/nico'
 const IMAGE = { tag: 'image' } as unknown as TextureSource
@@ -272,5 +272,56 @@ describe('planSheetAnimations', () => {
     const jump = planSheetAnimations('character/hero@1', validCharacterSheet()).find((animation) => animation.key.endsWith(':jump'))
 
     expect(jump).toMatchObject({ repeat: 0, frames: [{ frame: 10, duration: 200 }] })
+  })
+})
+
+describe('pickRuntimeArt', () => {
+  it('finds the hero, the theme and the items by kind, with their texture keys', async () => {
+    const fake = fakeSink()
+    const setup = deps(publishedFiles({ hero: 3 }), { sink: fake.sink })
+    const { pieces } = await loadGamePieces(BASE, manifest({ music: undefined, sfx: undefined }), { 'character/hero': 3, 'theme/forest': 1, 'items/pickups': 1 }, setup)
+
+    const art = pickRuntimeArt(pieces)
+
+    expect(art.hero).toMatchObject({ key: 'character/hero@3', piece: { id: 'hero' } })
+    expect(art.theme).toMatchObject({ key: 'theme/forest@1', piece: { id: 'forest' } })
+    expect(art.items).toMatchObject({ key: 'items/pickups@1', piece: { id: 'pickups' } })
+  })
+
+  it('has no art for a game without pieces or without the pieces that failed', () => {
+    expect(pickRuntimeArt(undefined)).toEqual({})
+    expect(pickRuntimeArt({ baseUrl: BASE, revisions: {}, pieces: {} })).toEqual({})
+  })
+})
+
+describe('pickPlatformFrame', () => {
+  it('draws a platform as thin when it is no taller than the thin tile, and as solid otherwise', () => {
+    expect(pickPlatformFrame({ x: 0, y: 0, width: 64, height: 12 })).toBe('thin')
+    expect(pickPlatformFrame({ x: 0, y: 0, width: 64, height: 8 })).toBe('thin')
+    expect(pickPlatformFrame({ x: 0, y: 0, width: 64, height: 32 })).toBe('solid')
+    expect(pickPlatformFrame({ x: 0, y: 0, width: 640, height: 20 })).toBe('solid')
+  })
+})
+
+describe('itemAnimationKey', () => {
+  async function itemsArt(brief: Record<string, unknown> = {}) {
+    const files = publishedFiles()
+    files[url('items', 'pickups', 'piece.json', 1)] = validPiece('items', { brief: { items: [{ id: 'coin', name: 'Gold coin', behavior: 'collect', sprite: 'spin', runtimeSupported: true }], ...brief } })
+    const setup = deps(files)
+    const { pieces } = await loadGamePieces(BASE, manifest({ player: undefined, theme: undefined, music: undefined, sfx: undefined }), { 'items/pickups': 1 }, setup)
+    const art = pickRuntimeArt(pieces).items
+    if (!art) throw new Error('items did not load')
+    return art
+  }
+
+  it('names the animation the coin item plays, under the items texture key', async () => {
+    expect(itemAnimationKey(await itemsArt(), 'coin')).toBe('items/pickups@1:spin')
+  })
+
+  it('has none for an item the brief does not list or the runtime does not support', async () => {
+    expect(itemAnimationKey(await itemsArt(), 'key')).toBeUndefined()
+    const unsupported = await itemsArt({ items: [{ id: 'coin', name: 'Gold coin', behavior: 'collect', sprite: 'spin', runtimeSupported: false }] })
+
+    expect(itemAnimationKey(unsupported, 'coin')).toBeUndefined()
   })
 })

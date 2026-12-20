@@ -1,11 +1,14 @@
+import type Phaser from 'phaser'
+
+import { RUNTIME_ART } from '@/constants/build-runtime'
 import { SHEET_PIECE_KINDS } from '@/constants/studio-assets'
 import { loadPiece, type FetchJson } from '../assets/load-piece'
 import { formatPieceId, parsePieceId } from '../assets/piece-id'
 import { isObject } from '../level/read-fields'
 import { staleTextureKeys, textureKey } from '../sprites/texture-keys'
-import type { GameManifest } from '../types'
-import type { LoadedPieces, TextureSink, TextureSource } from '../types/runtime.types'
-import type { AnimatedSheetSpec, LoadedPiece, PieceKind } from '../types/studio-assets.types'
+import type { GameManifest, LevelRect, LoadedGame } from '../types'
+import type { LoadedGameWithAssets, LoadedPieces, TextureSink, TextureSource } from '../types/runtime.types'
+import type { AnimatedSheetSpec, LoadedPiece, LoadedSheetPiece, LoadedThemePiece, PieceKind, ThemeFrameName } from '../types/studio-assets.types'
 
 /** One piece a game needs, at the revision its published manifest names. */
 export interface PlannedLoad {
@@ -54,6 +57,11 @@ export function parseAssetRevisions(value: unknown): Record<string, number> {
     }
   }
   return revisions
+}
+
+/** The `assetRevisions` a game carries when it was published, or none. `LoadedGame` is frozen, so this is the one place that reads the extra field. */
+export function assetRevisionsOf(loaded: LoadedGame): Record<string, number> {
+  return parseAssetRevisions((loaded as LoadedGameWithAssets).assetRevisions)
 }
 
 /**
@@ -161,5 +169,108 @@ export async function loadGamePieces(
       pieces: Object.fromEntries(outcomes.map(({ pieceId, piece }) => [pieceId, piece])),
     },
     keys: outcomes.flatMap(({ key }) => (key === null ? [] : [key])),
+  }
+}
+
+/** A loaded piece with the texture key its image is registered under. */
+export interface ArtPiece<Piece> {
+  piece: Piece
+  key: string
+}
+
+/** The art the level scene draws with. A feature without its piece is simply absent and stays a rectangle. */
+export interface RuntimeArt {
+  hero?: ArtPiece<LoadedSheetPiece>
+  theme?: ArtPiece<LoadedThemePiece>
+  items?: ArtPiece<LoadedSheetPiece>
+}
+
+/** Finds the hero, theme and items among the loaded pieces (a game has at most one of each). */
+export function pickRuntimeArt(pieces: LoadedPieces | undefined): RuntimeArt {
+  const art: RuntimeArt = {}
+  for (const piece of Object.values(pieces?.pieces ?? {})) {
+    if (piece.kind === 'character') art.hero = { piece, key: textureKey(piece.kind, piece.id, piece.revision) }
+    else if (piece.kind === 'items') art.items = { piece, key: textureKey(piece.kind, piece.id, piece.revision) }
+    else if (piece.kind === 'theme') art.theme = { piece, key: textureKey(piece.kind, piece.id, piece.revision) }
+  }
+  return art
+}
+
+/**
+ * The animation an item plays: the brief's `sprite` for that item, under the items texture key. An item the brief
+ * does not list, or marks `runtimeSupported: false`, has none and is drawn as a flat shape. (The loader already
+ * checked that the sheet has an animation of that name.)
+ */
+export function itemAnimationKey(items: ArtPiece<LoadedSheetPiece>, itemId: string): string | undefined {
+  const { brief } = items.piece.envelope
+  const item = 'items' in brief ? brief.items.find((candidate) => candidate.id === itemId && candidate.runtimeSupported) : undefined
+  return item === undefined ? undefined : `${items.key}:${item.sprite}`
+}
+
+/** Which theme tile a platform is drawn with: the thin tile for a platform as thin as one, the solid tile otherwise. */
+export function pickPlatformFrame(platform: LevelRect): Extract<ThemeFrameName, 'solid' | 'thin'> {
+  return platform.height <= RUNTIME_ART.THIN_MAX_HEIGHT ? 'thin' : 'solid'
+}
+
+/** Fetches a published piece file as JSON; rejects on a bad status or body. */
+export async function fetchJsonFile(url: string): Promise<unknown> {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  return response.json()
+}
+
+/** Decodes an image the browser way; rejects when it cannot be loaded. */
+export function loadHtmlImage(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image()
+    image.onload = () => resolve(image)
+    image.onerror = () => reject(new Error(`could not load image ${url}`))
+    image.src = url
+  })
+}
+
+/** Phaser takes an image directly; a canvas or an `ImageBitmap` (drawn onto a canvas first) goes through `addCanvas`. */
+function addSource(textures: Phaser.Textures.TextureManager, key: string, source: TextureSource): Phaser.Textures.Texture | null {
+  if (source instanceof HTMLImageElement) return textures.addImage(key, source)
+  if (source instanceof HTMLCanvasElement) return textures.addCanvas(key, source)
+  const canvas = document.createElement('canvas')
+  canvas.width = source.width
+  canvas.height = source.height
+  canvas.getContext('2d')?.drawImage(source, 0, 0)
+  return textures.addCanvas(key, canvas)
+}
+
+/** A texture sink that also owns the animations of the sheets it registered, so removing a key leaves no orphans. */
+export interface PhaserAssetSink extends TextureSink {
+  addAnimations(key: string, plans: AnimationPlan[]): void
+}
+
+/** The thin shell between the loader and Phaser's texture and animation managers; the decisions live in the pure code above. */
+export function createPhaserAssetSink(textures: Phaser.Textures.TextureManager, anims: Phaser.Animations.AnimationManager): PhaserAssetSink {
+  const animationKeys = new Map<string, string[]>()
+  return {
+    has: (key) => textures.exists(key),
+    remove(key) {
+      animationKeys.get(key)?.forEach((animationKey) => anims.remove(animationKey))
+      animationKeys.delete(key)
+      textures.remove(key)
+    },
+    addImage: (key, source) => {
+      addSource(textures, key, source)
+    },
+    addSpriteSheet: (key, source, frame) => {
+      // A texture added as an image is cut into equal cells in place (Phaser reuses the texture it is given).
+      const texture = addSource(textures, key, source)
+      if (texture) textures.addSpriteSheet(key, texture, frame)
+    },
+    addFrame: (key, name, rect) => {
+      textures.get(key).add(name, 0, rect.x, rect.y, rect.w, rect.h)
+    },
+    addAnimations(key, plans) {
+      plans.forEach((plan) => {
+        if (!anims.exists(plan.key)) anims.create(plan)
+      })
+      animationKeys.set(key, plans.map((plan) => plan.key))
+    },
   }
 }
