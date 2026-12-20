@@ -18,7 +18,7 @@ Every route first passes the loopback Host and editor Origin check (403 otherwis
 | `GET /piece/<kind>/<id>/v<N>` | the validated `piece.json` with its status, hash and author |
 | `GET /asset/<kind>/<id>/v<N>/<file>` | the bytes of a file the piece lists: only `.png` and `.json`, fixed content type, `nosniff` |
 | `POST /action` | `approve` or `request_changes` on the latest sealed version (below) |
-| `POST /writeback` | hand edits from the editors; a stub that answers `501 not_available` until unit U1b |
+| `POST /writeback` | a hand edit from an editor, saved as a new approved version (below) |
 
 ## Approvals
 
@@ -45,13 +45,38 @@ unmodified. The same text in chat or in an error result does nothing.
 16 KB for `/message` and `/action`. An oversize body gets `413` with `Connection: close` before any body is read when
 `Content-Length` says so; a body that grows past the cap gets the 413 first and is cut after the response was sent.
 
-## Write-back contract (for U1b)
+## Write-back
 
-`createWriteback(deps)` in `writeback.mjs` returns `{ maxBodyBytes, handle(payload) }`. The bridge answers 403, 415,
-413 and 400 itself, then calls `handle(payload)` and sends the `{ status, body }` it resolves. `deps` are the functions
-the approval route uses: `gameDir`, `inspectGame()`, `showcaseFor(piece, version)`, `appendApproval(entry)`,
-`broadcast(event)`, `addMessage(role, text, meta)` and `enqueueTurn(text)`.
+`POST /writeback` body: `{ actionId, piece, baseVersion, edit }`, where `edit` is `{ kind: "sheet", pngBase64 }` or
+`{ kind: "sfx", synth }`. The bridge answers 403, 415, 413 (cap 1.5 MB) and 400 (not JSON) itself; `writeback.mjs`
+does the rest:
+
+| Answer | When |
+| --- | --- |
+| `201 {ok, version, contentHash}` | saved as `v<N>`; a replayed `actionId` gets the same answer and writes nothing |
+| `400` | a field is off, the base64 is not strict base64, or the PNG is not a PNG (`invalid_png`, also a PNG that inflates past its header) |
+| `404 not_found` | unknown piece |
+| `409` | `stale_version {latestVersion}` when `baseVersion` is not the latest sealed version, `tampered`, `action_id_reused` |
+| `413 png_too_large` | the decoded PNG is over 1 MB |
+| `422` | `not_editable` (story, music, a non-square sheet, more than 16 frames, an edit of the wrong kind), `size_changed`, `frame_count_changed {expected, got}`, `invalid_sfx` |
+
+- A sheet edit keeps the frame size and the frame count of the base version. The new folder holds the posted
+  `sheet.png`, the base `sheet.json` byte for byte (names, ranges, durations, anchor and body are the studio's), a
+  `piece.json` copied from the base with `version: N` and `supersedes: <base>`, and a `proposal.json` with
+  `author: "owner"`. `source.json` and `contact.png` are not copied: they no longer match the pixels.
+- `N` is the highest version folder of the piece (drafts included) plus one, so a draft the studio has open never
+  blocks an edit. The folder is built under `<run root>/.chat/<game>/tmp/` and `rename`d into
+  `assets/<kind>/<id>/v<N>`; if that number was taken meanwhile the next one is used. A crash leaves nothing under
+  `assets/`; leftovers in `tmp/` are removed on the next write-back.
+- After the rename the bridge appends an `owner_edit` record (the version counts as approved), broadcasts `showcase`
+  (`reason: "edited"`) and `piece-status`, adds an `event` chat message and queues one studio turn:
+  `Studio event: owner edited <piece>, saved as v<N> and approved.`. Write-backs run one at a time.
+- The PNG is untrusted: header first, strict size match, then a decode whose inflate is capped at what the header
+  promises (`decodePng` with `maxOutputLength`).
+- `createWriteback(deps)` returns `{ maxBodyBytes, handle(payload) }`; `deps` are the functions the approval route
+  uses: `gameDir`, `inspectGame()`, `showcaseFor(piece, version)`, `appendApproval(entry)`, `broadcast(event)`,
+  `addMessage(role, text, meta)` and `enqueueTurn(text)` (and, for tests only, `renameDir` and `now`).
 
 ## Tests
 
-`pnpm run test:harness` (real HTTP on ephemeral ports and a fake `claude`, `testdata/fake-claude.mjs`).
+`pnpm run test:harness` (real HTTP on fixed local ports and a fake `claude`, `testdata/fake-claude.mjs`). `writeback.test.mjs` uses ports 5500 and up, `bridge.test.mjs` 5291-5399.
