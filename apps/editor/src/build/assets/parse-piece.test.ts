@@ -162,7 +162,7 @@ describe('parseProposal', () => {
     expect(parseProposal(validProposal({ piece: 'hero' }))).toMatchObject({ ok: false, error: 'Invalid proposal: piece must be <kind>/<id>' })
     expect(parseProposal(validProposal({ author: 'agent' as never }))).toMatchObject({
       ok: false,
-      error: 'Invalid proposal: author must be one of: studio, owner',
+      error: 'Invalid proposal: author must be one of: studio, owner, provider',
     })
     expect(parseProposal(validProposal({ version: -1 }))).toMatchObject({ ok: false })
   })
@@ -171,5 +171,42 @@ describe('parseProposal', () => {
     const result = parseProposal(validProposal())
 
     expect(result.ok && result.proposal.contentHash).toBe(FIXTURE_HASH)
+  })
+})
+
+describe('provider authorship and generator (T17)', () => {
+  it('accepts a seal written for a provider-drawn version', () => {
+    expect(parseProposal(validProposal({ author: 'provider' }))).toEqual({ ok: true, proposal: validProposal({ author: 'provider' }) })
+  })
+
+  it('still rejects an author that is not studio, owner or provider', () => {
+    const result = parseProposal({ ...validProposal(), author: 'robot' })
+
+    expect(result).toEqual({ ok: false, error: 'Invalid proposal: author must be one of: studio, owner, provider' })
+  })
+
+  it.each([
+    [{ provider: 'pixellab', note: 'Dibujado con Pixellab' }],
+    [{ provider: 'sketch', note: 'Boceto hecho a mano por Claude' }],
+  ])('accepts the optional generator %j and keeps it', (generator) => {
+    const envelope = validPiece('character', { generator })
+
+    expect(parsePiece(envelope)).toEqual({ ok: true, piece: envelope })
+  })
+
+  it('leaves generator out of an old envelope that has none', () => {
+    const result = parsePiece(validPiece('character'))
+
+    expect(result.ok && 'generator' in result.piece).toBe(false)
+  })
+
+  it.each([
+    [{ provider: 'openai', note: 'x' }, 'Invalid piece: generator.provider must be one of: pixellab, sketch'],
+    [{ provider: 'pixellab' }, 'Invalid piece: generator.note must be a non-empty string'],
+    [{ provider: 'pixellab', note: 'x'.repeat(201) }, 'Invalid piece: generator.note must be at most 200 characters'],
+    [{ provider: 'pixellab', note: 'x', key: 'secret' }, 'Invalid piece: generator.key is not allowed here (allowed: provider, note)'],
+    ['pixellab', 'Invalid piece: generator must be an object'],
+  ])('rejects the generator %j', (generator, message) => {
+    expect(parsePiece(validPiece('character', { generator }))).toEqual({ ok: false, error: message })
   })
 })

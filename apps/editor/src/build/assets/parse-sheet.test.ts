@@ -78,3 +78,55 @@ describe('parseSheet (theme)', () => {
     expect(error(validThemeSheet(), 'character')).toBe('Invalid sheet: durations must be a list')
   })
 })
+
+describe('parseSheet (theme layers)', () => {
+  const LAYERS = [
+    { file: 'layer-far.png', depth: 'far', scroll: 0.2 },
+    { file: 'layer-mid.png', depth: 'mid', scroll: 0.5 },
+    { file: 'layer-near.png', depth: 'near', scroll: 0.8 },
+  ]
+
+  it('accepts a theme sheet without layers exactly as before (no layers key appears)', () => {
+    const result = parseSheet(validThemeSheet(), 'theme')
+
+    expect(result).toEqual({ ok: true, sheet: validThemeSheet() })
+    expect(result.ok && 'layers' in result.sheet).toBe(false)
+  })
+
+  it('accepts one, two or three layers and keeps them in order', () => {
+    for (const count of [1, 2, 3]) {
+      const sheet = { ...validThemeSheet(), layers: LAYERS.slice(0, count) }
+
+      expect(parseSheet(sheet, 'theme')).toEqual({ ok: true, sheet })
+    }
+  })
+
+  it('accepts the scroll limits 0 and 1', () => {
+    const sheet = { ...validThemeSheet(), layers: [{ file: 'layer-far.png', depth: 'far', scroll: 0 }, { file: 'layer-near.png', depth: 'near', scroll: 1 }] }
+
+    expect(parseSheet(sheet, 'theme').ok).toBe(true)
+  })
+
+  it.each([
+    ['an empty list', [], 'Invalid sheet: layers must name at least one layer'],
+    ['more than three layers', [...LAYERS, LAYERS[0]], 'Invalid sheet: layers must have at most 3 items'],
+    ['a file that is not a layer file', [{ file: 'sky.png', depth: 'far', scroll: 0.2 }], 'Invalid sheet: layers[0].file must be one of: layer-far.png, layer-mid.png, layer-near.png'],
+    ['a depth that is not far, mid or near', [{ file: 'layer-far.png', depth: 'back', scroll: 0.2 }], 'Invalid sheet: layers[0].depth must be one of: far, mid, near'],
+    ['a depth that does not match its file', [{ file: 'layer-far.png', depth: 'near', scroll: 0.2 }], 'Invalid sheet: layers[0].depth must be far for layer-far.png'],
+    ['a scroll above 1', [{ file: 'layer-far.png', depth: 'far', scroll: 1.5 }], 'Invalid sheet: layers[0].scroll must be a number between 0 and 1'],
+    ['a scroll below 0', [{ file: 'layer-far.png', depth: 'far', scroll: -0.1 }], 'Invalid sheet: layers[0].scroll must be a number between 0 and 1'],
+    ['a scroll that is not a number', [{ file: 'layer-far.png', depth: 'far', scroll: 'slow' }], 'Invalid sheet: layers[0].scroll must be a number between 0 and 1'],
+    ['an unknown layer key', [{ file: 'layer-far.png', depth: 'far', scroll: 0.2, url: 'x' }], 'Invalid sheet: layers[0].url is not allowed here (allowed: file, depth, scroll)'],
+    ['the same layer file twice', [LAYERS[0], LAYERS[0]], 'Invalid sheet: layers[1].file "layer-far.png" is listed twice'],
+  ])('rejects %s', (_case, layers, message) => {
+    expect(error({ ...validThemeSheet(), layers }, 'theme')).toBe(message)
+  })
+
+  it('rejects layers that are not a list', () => {
+    expect(error({ ...validThemeSheet(), layers: 'far' }, 'theme')).toBe('Invalid sheet: layers must be a list')
+  })
+
+  it('does not accept layers in a character sheet', () => {
+    expect(parseSheet({ ...validCharacterSheet(), layers: LAYERS }, 'character')).toEqual({ ok: true, sheet: validCharacterSheet() })
+  })
+})

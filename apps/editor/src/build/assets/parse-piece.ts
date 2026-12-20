@@ -3,6 +3,8 @@ import {
   CHARACTER_BRIEF,
   CONTENT_HASH_PATTERN,
   FORMAT_VERSION,
+  GENERATOR_NOTE_MAX_CHARS,
+  GENERATOR_PROVIDERS,
   PIECE_AUTHORS,
   PIECE_KINDS,
   SFX_EVENTS,
@@ -32,6 +34,7 @@ import type {
   MusicBrief,
   PieceDependency,
   PieceEnvelope,
+  PieceGenerator,
   PieceKind,
   PieceResult,
   Proposal,
@@ -57,6 +60,15 @@ function readFiles(value: unknown): string[] {
     seen.add(item)
     return item
   })
+}
+
+function readGenerator(value: unknown): PieceGenerator {
+  const fields = readObject(value, 'generator')
+  rejectUnknownKeys(fields, ['provider', 'note'], 'generator')
+  const provider = readOneOfField(fields, 'provider', 'generator', GENERATOR_PROVIDERS)
+  const note = readText(fields, 'note', 'generator')
+  if (note.length > GENERATOR_NOTE_MAX_CHARS) fail(`generator.note must be at most ${GENERATOR_NOTE_MAX_CHARS} characters`)
+  return { provider, note }
 }
 
 function readDependencies(value: unknown): PieceDependency[] {
@@ -176,6 +188,7 @@ function readPiece(input: unknown): PieceEnvelope {
   const title = readText(input, 'title', '')
   const files = readFiles(input.files)
   const dependsOn = readDependencies(input.dependsOn)
+  const generator = input.generator === undefined ? undefined : readGenerator(input.generator)
 
   return {
     formatVersion: FORMAT_VERSION.PIECE,
@@ -186,6 +199,7 @@ function readPiece(input: unknown): PieceEnvelope {
     title,
     files,
     dependsOn,
+    ...(generator !== undefined && { generator }),
     brief: readBrief(kind, input.brief),
   } as PieceEnvelope
 }

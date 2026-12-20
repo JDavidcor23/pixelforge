@@ -29,6 +29,9 @@ export function parseApprovalRecord(value: unknown): ApprovalRecord | null {
 
 const APPROVING: readonly ApprovalAction[] = ['approve', 'owner_edit']
 
+/** Answers to a cost quote: the log keeps them as evidence, the status of a version never reads them. */
+const SPEND_ACTIONS: readonly ApprovalAction[] = ['approve_spend', 'decline_spend']
+
 function isApproving(record: ApprovalRecord): boolean {
   return APPROVING.includes(record.action)
 }
@@ -53,6 +56,7 @@ function foldOne(facts: PieceFacts, records: ApprovalRecord[]) {
       tampered.add(record.version)
       continue
     }
+    if (SPEND_ACTIONS.includes(record.action)) continue
     latest.set(record.version, record)
     if (isApproving(record)) everApproved.add(record.version)
     if (record.action === 'owner_edit') owned.add(record.version)

@@ -3,18 +3,25 @@ import type { SynthParameters } from '@/types/audio'
 import type {
   ANIMATED_SHEET_KINDS,
   APPROVAL_ACTIONS,
+  GENERATOR_PROVIDERS,
   PIECE_AUTHORS,
   PIECE_KINDS,
   PIECE_STATUSES,
   SFX_EVENTS,
   SONG_CHANNEL_NAMES,
   THEME_FRAME_NAMES,
+  THEME_LAYER_DEPTHS,
+  THEME_LAYER_FILES,
 } from '@/constants/studio-assets'
+import type { DRAW_LAYERS, DRAW_OPS, DRAW_PROVIDERS } from '@/constants/studio-draw'
 
 export type PieceKind = (typeof PIECE_KINDS)[number]
 export type AnimatedSheetKind = (typeof ANIMATED_SHEET_KINDS)[number]
 export type SfxEvent = (typeof SFX_EVENTS)[number]
 export type ThemeFrameName = (typeof THEME_FRAME_NAMES)[number]
+export type GeneratorProvider = (typeof GENERATOR_PROVIDERS)[number]
+export type ThemeLayerDepth = (typeof THEME_LAYER_DEPTHS)[number]
+export type ThemeLayerFile = (typeof THEME_LAYER_FILES)[number]
 export type PieceAuthor = (typeof PIECE_AUTHORS)[number]
 export type ApprovalAction = (typeof APPROVAL_ACTIONS)[number]
 export type PieceStatus = (typeof PIECE_STATUSES)[number]
@@ -94,6 +101,13 @@ export interface BriefByKind {
 
 // ── Envelope (`piece.json`) ─────────────────────────────────────────────────
 
+/** Who drew the art; `sketch` marks Claude's own pixel grids (shown as a sketch, never as final art). */
+export interface PieceGenerator {
+  provider: GeneratorProvider
+  /** A short Spanish line for the owner. Never a request body, a URL or a key. */
+  note: string
+}
+
 interface PieceEnvelopeBase {
   formatVersion: 1
   id: string
@@ -103,6 +117,8 @@ interface PieceEnvelopeBase {
   /** Plain `.png` / `.json` file names the bridge may serve and `pf preview` may publish. */
   files: string[]
   dependsOn: PieceDependency[]
+  /** Absent in every older piece. */
+  generator?: PieceGenerator
 }
 
 export type PieceEnvelopeOf<Kind extends PieceKind> = PieceEnvelopeBase & { kind: Kind; brief: BriefByKind[Kind] }
@@ -163,12 +179,22 @@ export interface ThemeSheetRect {
   h: number
 }
 
+/** A parallax layer: its own PNG (listed in the envelope `files`), drawn behind the level and scrolled slower than the camera. */
+export interface ThemeLayer {
+  file: ThemeLayerFile
+  depth: ThemeLayerDepth
+  /** 0 stays put, 1 moves with the level. */
+  scroll: number
+}
+
 /** The theme sheet names rectangles inside its cells instead of animations. */
 export interface ThemeSheetSpec {
   formatVersion: 1
   frame: SheetFrameSize
   count: number
   frames: Partial<Record<ThemeFrameName, ThemeSheetRect>>
+  /** Optional. Absent: the single `bg` cell is the background, as before. */
+  layers?: ThemeLayer[]
 }
 
 export type SheetSpec = AnimatedSheetSpec | ThemeSheetSpec
@@ -212,6 +238,37 @@ export interface ArtSource {
   anchor?: SheetPoint
   body?: SheetFrameSize
 }
+
+// ── Draw request (`draw_request.json`, studio-written, priced and run by the bridge) ──
+
+export type DrawProvider = (typeof DRAW_PROVIDERS)[number]
+export type DrawOp = (typeof DRAW_OPS)[number]
+export type DrawLayer = (typeof DRAW_LAYERS)[number]
+
+export interface DrawStep {
+  op: DrawOp
+  /** The English prompt sent to the provider. */
+  prompt: string
+  size: [number, number]
+  /** Only `animate` and `object-animate`. */
+  frames?: number
+  /** The animation name the frames become (`run`, `spin`). Only `animate` and `object-animate`. */
+  action?: string
+  /** Only `background-layer`. */
+  layer?: DrawLayer
+}
+
+export interface DrawRequest {
+  formatVersion: 1
+  piece: PieceId
+  version: number
+  provider: DrawProvider
+  steps: DrawStep[]
+  /** The approved piece version whose look every step follows. */
+  styleFrom?: PieceDependency
+}
+
+export type DrawRequestResult = { ok: true; request: DrawRequest } | { ok: false; error: string }
 
 // ── Song and sound effect ───────────────────────────────────────────────────
 

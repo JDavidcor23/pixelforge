@@ -1,6 +1,7 @@
 /** Valid builders of every contract file, shared by the tests of every unit of the creative pipeline. No test imports here. */
 import type {
   AnimatedSheetSpec,
+  DrawRequest,
   PieceEnvelope,
   PieceEnvelopeOf,
   PieceKind,
@@ -181,5 +182,25 @@ export function validGameV2(): Record<string, unknown> {
     items: 'pickups',
     music: { title: 'menu-theme', levels: { 'level-1': 'meadow' } },
     sfx: { 'player-jumped': 'jump', 'item-collected': 'coin', 'player-died': 'hurt', 'level-complete': 'win' },
+  }
+}
+
+/** A draw request with one step of every op (each one valid on its own). */
+export function validDrawRequest(overrides: Partial<DrawRequest> = {}): DrawRequest {
+  return {
+    formatVersion: 1,
+    piece: 'character/hero',
+    version: 1,
+    provider: 'pixellab',
+    steps: [
+      { op: 'hero-base', prompt: 'a small forest messenger with a red cape, side view', size: [64, 64] },
+      { op: 'animate', prompt: 'running', size: [64, 64], frames: 8, action: 'run' },
+      { op: 'tileset', prompt: 'mossy stone platforms', size: [32, 32] },
+      { op: 'tile', prompt: 'a thin wooden beam', size: [32, 32] },
+      { op: 'background-layer', prompt: 'distant misty mountains', size: [256, 128], layer: 'far' },
+      { op: 'object', prompt: 'a gold coin', size: [32, 32] },
+      { op: 'object-animate', prompt: 'the coin spins', size: [32, 32], frames: 4, action: 'spin' },
+    ],
+    ...overrides,
   }
 }

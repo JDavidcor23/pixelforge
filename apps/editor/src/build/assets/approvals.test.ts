@@ -189,3 +189,26 @@ describe('parseApprovalRecord', () => {
     expect(parseApprovalRecord(null)).toBeNull()
   })
 })
+
+describe('spend records (T17)', () => {
+  it.each(['approve_spend', 'decline_spend'])('parses a %s line of the log', (action) => {
+    const line = { seq: 1, actionId: 'a1', piece: 'character/hero', version: 1, action, contentHash: hashOf(1), ts: 5, note: 'cost 0.40 USD, hash ab12' }
+
+    expect(parseApprovalRecord(line)).toEqual(line)
+  })
+
+  it('a spend decision never approves, withdraws or changes the status of a version', () => {
+    const facts = [piece('character/hero', [1, 2])]
+    const base = [record('character/hero', 1, 'approve'), record('character/hero', 2, 'request_changes', { note: 'otra capa' })]
+    const withSpend = [...base, record('character/hero', 1, 'approve_spend'), record('character/hero', 2, 'decline_spend'), record('character/hero', 2, 'approve_spend')]
+
+    expect(foldApprovals(facts, withSpend)).toEqual(foldApprovals(facts, base))
+  })
+
+  it('a spend record for bytes that are not in the folder still marks the version tampered', () => {
+    const facts: PieceFacts[] = [{ piece: 'character/hero', versions: [{ version: 1, dependsOn: [], proposalHash: hashOf(1), actualHash: hashOf(1) }] }]
+    const folded = foldApprovals(facts, [record('character/hero', 1, 'approve_spend', { contentHash: hashOf(9) })])
+
+    expect(statuses(folded)).toEqual({ 1: 'tampered' })
+  })
+})

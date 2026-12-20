@@ -1,4 +1,4 @@
-import { ANIMATED_SHEET_KINDS, ART_LIMITS, FORMAT_VERSION, THEME_FRAME_NAMES } from '@/constants/studio-assets'
+import { ANIMATED_SHEET_KINDS, ART_LIMITS, FORMAT_VERSION, THEME_FRAME_NAMES, THEME_LAYER_DEPTHS, THEME_LAYER_FILES, THEME_LAYER_LIMITS } from '@/constants/studio-assets'
 import {
   FieldError,
   fail,
@@ -8,6 +8,7 @@ import {
   readList,
   readNumber,
   readObject,
+  readOneOfField,
   readPositive,
   rejectUnknownKeys,
   type Fields,
@@ -20,6 +21,7 @@ import type {
   SheetResult,
   SheetSpec,
   ThemeFrameName,
+  ThemeLayer,
   ThemeSheetRect,
   ThemeSheetSpec,
 } from '../types/studio-assets.types'
@@ -93,6 +95,30 @@ function readThemeRect(value: unknown, name: ThemeFrameName, count: number, fram
   return rect
 }
 
+function readThemeLayers(value: unknown): ThemeLayer[] {
+  const items = readList(value, 'layers', { required: false })
+  if (items.length === 0) fail('layers must name at least one layer')
+  if (items.length > THEME_LAYER_LIMITS.MAX_LAYERS) fail(`layers must have at most ${THEME_LAYER_LIMITS.MAX_LAYERS} items`)
+  const seen = new Set<string>()
+  return items.map((item, index) => {
+    const path = `layers[${index}]`
+    const fields = readObject(item, path)
+    rejectUnknownKeys(fields, ['file', 'depth', 'scroll'], path)
+    const file = readOneOfField(fields, 'file', path, THEME_LAYER_FILES)
+    const depth = readOneOfField(fields, 'depth', path, THEME_LAYER_DEPTHS)
+    const expected = THEME_LAYER_DEPTHS[THEME_LAYER_FILES.indexOf(file)]
+    if (depth !== expected) fail(`${path}.depth must be ${expected} for ${file}`)
+    const { scroll } = fields
+    const { MIN_SCROLL, MAX_SCROLL } = THEME_LAYER_LIMITS
+    if (typeof scroll !== 'number' || !Number.isFinite(scroll) || scroll < MIN_SCROLL || scroll > MAX_SCROLL) {
+      fail(`${path}.scroll must be a number between ${MIN_SCROLL} and ${MAX_SCROLL}`)
+    }
+    if (seen.has(file)) fail(`${path}.file "${file}" is listed twice`)
+    seen.add(file)
+    return { file, depth, scroll }
+  })
+}
+
 function readThemeSheet(input: Fields): ThemeSheetSpec {
   const { frame, count } = readHeader(input)
   const rects = readObject(input.frames, 'frames')
@@ -101,7 +127,8 @@ function readThemeSheet(input: Fields): ThemeSheetSpec {
   if (names.length === 0) fail('frames must name at least one rectangle')
   const frames: ThemeSheetSpec['frames'] = {}
   for (const name of names) frames[name] = readThemeRect(rects[name], name, count, frame)
-  return { formatVersion: FORMAT_VERSION.SHEET, frame, count, frames }
+  const layers = input.layers === undefined ? undefined : readThemeLayers(input.layers)
+  return { formatVersion: FORMAT_VERSION.SHEET, frame, count, frames, ...(layers !== undefined && { layers }) }
 }
 
 function isAnimatedKind(kind: PieceKind): boolean {

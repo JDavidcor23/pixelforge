@@ -30,6 +30,7 @@ export const FORMAT_VERSION = {
   SFX: 1,
   ART_SOURCE: 1,
   PROPOSAL: 1,
+  DRAW_REQUEST: 1,
 } as const
 
 /** File names inside one version folder (`assets/<kind>/<id>/v<N>/`). */
@@ -42,10 +43,12 @@ export const PIECE_FILE = {
   SONG: 'song.json',
   SFX: 'sfx.json',
   PROPOSAL: 'proposal.json',
+  /** What the studio asks a drawing provider for (`studio-draw.ts`); the bridge prices and runs it, the studio never does. */
+  DRAW_REQUEST: 'draw_request.json',
 } as const
 
 /** Allowed in the folder and hashed, but never served by the bridge or published. */
-export const UNSERVED_PIECE_FILES: readonly string[] = [PIECE_FILE.SOURCE, PIECE_FILE.CONTACT, PIECE_FILE.PROPOSAL]
+export const UNSERVED_PIECE_FILES: readonly string[] = [PIECE_FILE.SOURCE, PIECE_FILE.CONTACT, PIECE_FILE.PROPOSAL, PIECE_FILE.DRAW_REQUEST]
 
 /** Left out of the content hash: the OS writes it when the owner opens the folder, and nothing serves it. */
 export const HASH_IGNORED_FILES: readonly string[] = ['.DS_Store']
@@ -63,8 +66,14 @@ export const PIECE_ASSETS_DIR = 'assets'
 export const CONTENT_HASH_PREFIX = 'sha256:'
 export const CONTENT_HASH_PATTERN = /^sha256:[0-9a-f]{64}$/
 
-export const PIECE_AUTHORS = ['studio', 'owner'] as const
-export const APPROVAL_ACTIONS = ['approve', 'request_changes', 'owner_edit'] as const
+/** `provider` is a version the bridge drew with a paid image provider; it is derived from the log, never claimed by the studio. */
+export const PIECE_AUTHORS = ['studio', 'owner', 'provider'] as const
+/** `approve_spend` and `decline_spend` record the owner's answer to a cost quote; they never change a version's status. */
+export const APPROVAL_ACTIONS = ['approve', 'request_changes', 'owner_edit', 'approve_spend', 'decline_spend'] as const
+
+/** Who made the art of a version: a real provider, or Claude's own pixel grids (a labeled sketch). */
+export const GENERATOR_PROVIDERS = ['pixellab', 'sketch'] as const
+export const GENERATOR_NOTE_MAX_CHARS = 200
 
 /** What the owner can do from the panel; `owner_edit` is written by the bridge after a hand edit. */
 export const OWNER_PANEL_ACTIONS = ['approve', 'request_changes'] as const
@@ -103,6 +112,18 @@ export const ART_LIMITS = {
 /** The closed set of rectangle names in a theme sheet. */
 export const THEME_FRAME_NAMES = ['solid', 'thin', 'spikes', 'goal', 'bg'] as const
 
+/** Optional parallax layers of a theme: one PNG per depth, each listed in the envelope `files`. */
+export const THEME_LAYER_DEPTHS = ['far', 'mid', 'near'] as const
+export const THEME_LAYER_FILES = ['layer-far.png', 'layer-mid.png', 'layer-near.png'] as const
+export const THEME_LAYER_LIMITS = {
+  MAX_LAYERS: 3,
+  MIN_SCROLL: 0,
+  MAX_SCROLL: 1,
+  /** A layer is its own PNG, wider than a 64 px cell; it stays inside the strip width and the provider's size. */
+  MAX_WIDTH: 1024,
+  MAX_HEIGHT: 512,
+} as const
+
 export const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/
 
 export const SONG_CHANNEL_NAMES = ['pulse1', 'pulse2', 'triangle', 'noise'] as const
@@ -140,6 +161,7 @@ export const STUDIO_ASSET_PATHS = {
   ASSET: '/asset',
   ACTION: '/action',
   WRITEBACK: '/writeback',
+  SPEND: '/spend',
 } as const
 
 /** HTTP statuses the bridge client reads on the approval and write-back routes. */
@@ -149,6 +171,7 @@ export const STUDIO_HTTP = {
   BAD_REQUEST: 400,
   FORBIDDEN: 403,
   NOT_FOUND: 404,
+  PAYMENT_REQUIRED: 402,
   CONFLICT: 409,
   PAYLOAD_TOO_LARGE: 413,
   UNSUPPORTED_MEDIA_TYPE: 415,
