@@ -28,6 +28,9 @@ Teach by showing, not by text: the first obstacle of a level should be answerabl
 - [ ] Layout echoes the story beat (open or cramped, rising or falling).
 - [ ] Length fits the run length the owner chose (1 screen = 20 tiles wide, 360 px tall).
 
+## Coins
+`o` places a coin. It is air for the level's shape: a coin never blocks and the check ignores it, so place it where the hero can reach it. Use coins to show the way (a line of 3 to 5 along the safe jump arc), to reward a small detour, and as a trail toward the goal. At most 40 per level. `K D + E ?` are reserved for later: the compiler refuses them, and an enemy, key or door wish goes to `design/wishlist.md`.
+
 ## Pacing patterns (pick one per level)
 - Sawtooth: challenge, rest, harder challenge, rest. Safe default.
 - Crescendo: steady rise to a set-piece at the end. Good for last levels.
@@ -57,7 +60,7 @@ Shorter games compress the same shape (teach, mix, final); longer games repeat t
 - A short safe ledge after any long jump landing.
 - Leave 3 free tiles of headroom above jumps; a ceiling that clips a jump is unfair.
 
-## Grid-writing recipes (fragments; `.` air, `#` solid, `=` thin, `^` spikes, `C` checkpoint)
+## Grid-writing recipes (fragments; `.` air, `#` solid, `=` thin, `^` spikes, `C` checkpoint, `o` coin)
 Write the ground row first, then platforms above it, then hazards. Pad rows with `.` to equal length.
 
 Teach a 2-tile gap with a floor beneath (a dip, falling costs nothing):
