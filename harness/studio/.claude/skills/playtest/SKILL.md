@@ -10,7 +10,7 @@ Goal: nothing reaches the owner unverified, and his play feedback becomes precis
 ## Ground rules
 - Never say "playable" unless blocking is empty and `pf check` exited 0 for every level and for `game.json`.
 - Asking the owner for feedback: one question per turn, simple wording, then stop.
-- Pieces (hero, items, theme, music, sounds) are checked with `pf check assets/<kind>/<id>/v<N>`. Passing the check is not the owner's approval: only the Build panel approves.
+- Pieces (hero, items, theme, music, sounds) are checked with `pf check assets/<kind>/<id>/v<N>`. Passing the check is not the owner's approval: only the panel on the right approves.
 - Findings are reported with the exact location (level id, grid row and column) and a concrete fix option, not a verdict alone.
 
 ## Procedure

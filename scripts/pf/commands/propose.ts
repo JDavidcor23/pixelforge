@@ -118,7 +118,7 @@ export function runPropose(rest: string[]): number | undefined {
   const { piece, version, created } = result
   print(`${SHOWCASE_MARKER} ${JSON.stringify({ piece, version })}`)
   const shown = created ? 'proposed' : 'was already proposed and is shown again'
-  print(`${piece} v${version} ${shown}: the owner sees it in the Build panel; read his answer with pf status ${piece}`)
+  print(`${piece} v${version} ${shown}: the owner sees it in the panel on the right; read his answer with pf status ${piece}`)
   return 0
 }
 

@@ -56,7 +56,7 @@ describe('pf quote', () => {
     assert.equal(run.code, 0, run.stderr + run.stdout)
     assert.equal(markerOf(run.stdout), 'PIXELFORGE_SHOWCASE {"needs":"spend","piece":"character/hero","version":2}')
     assert.equal(run.stdout.trim().split('\n').length, 2, 'the marker and one summary line')
-    assert.match(run.stdout, /the owner approves the cost in the Build panel/)
+    assert.match(run.stdout, /the owner approves the cost in the panel on the right/)
     assert.deepEqual(readdirSync(path.join(game, 'assets/character/hero/v2')).sort(), before, 'quote writes nothing')
     assert.equal(run.stderr, '')
   })

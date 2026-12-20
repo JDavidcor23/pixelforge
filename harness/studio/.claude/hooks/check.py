@@ -36,7 +36,7 @@ def main() -> None:
         folder = os.path.dirname(os.path.join(root, relative))
         if os.path.exists(os.path.join(folder, DRAW_REQUEST_FILE)) and not os.path.exists(os.path.join(folder, SHEET_FILE)):
             # A draft that waits for the provider's drawing has no sheet yet, so there is nothing to check.
-            respond(True, f"`pf check {relative}` skipped: this draft has no drawing yet. Run `pf quote` and the owner approves the cost in the Build panel.")
+            respond(True, f"`pf check {relative}` skipped: this draft has no drawing yet. Run `pf quote` and the owner approves the cost in the panel on the right.")
         command = ["pf", "check", relative]
     elif relative == "game.json" or (relative.startswith("levels" + os.sep) and relative.endswith(".json")):
         command = ["pf", "check", relative]

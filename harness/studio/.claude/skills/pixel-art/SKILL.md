@@ -5,7 +5,7 @@ description: Use to get the hero, the items or the theme (tiles and background) 
 
 # Pixel art
 
-A drawing provider (Pixellab) draws the art; you are the art director. You describe each drawing, ask the owner to approve the cost in the Build panel, and the bridge draws it and saves the result as a new version. Text grids (the "sketch" way, below) are only the fallback. The owner approves what he SEES in the Build panel.
+A drawing provider (Pixellab) draws the art; you are the art director. You describe each drawing, ask the owner to approve the cost in the panel on the right, and the bridge draws it and saves the result as a new version. Text grids (the "sketch" way, below) are only the fallback. The owner approves what he SEES in the panel on the right.
 
 ## Ground rules
 - Draw only what the owner chose in the proposal (`characters`). The art follows the approved traits, motions and palette; never change them silently.
@@ -22,8 +22,8 @@ A drawing provider (Pixellab) draws the art; you are the art director. You descr
    - Theme: one `tileset` (32 px, the ground), then two `tile` steps, in this order: the thin platform, then the spikes (32 px square each), one `object` step for the goal (32 by 48 px), and one to three `background-layer` steps with `layer` `far`, `mid`, `near` (sizes like 256 by 128; the far one fills the sky with the moon or sun; the mid and near ones are only silhouettes, never with their own moon or sky: the bridge clears whatever sky the provider paints behind them, so they stack). The game scrolls the three layers at different speeds (far slowest, near fastest), so the owner sees depth: say so plainly, it is a fact, not a promise to check.
    - At most 12 steps. Ask only for what the piece needs: every step costs money.
 3. Run `pf quote <kind>/<id>`. It checks the request on your side and costs nothing. Fix any error it names (they are plain sentences) and run it again.
-4. Tell the owner in his language, in two or three short lines, what you will draw ("el héroe a 48 px y sus animaciones de correr y saltar") and that he approves the cost in the Build panel. Do not say the price: the panel shows the bridge's own quote. Then STOP and wait.
-5. The answer arrives as an event (`CLAUDE.md`, "Events from the Build panel"): the drawing finished, stopped, or he declined. When it finished it is already a proposed version: look at `contact.png`, say in one line what to look at, and STOP.
+4. Tell the owner in his language, in two or three short lines, what you will draw ("el héroe a 48 px y sus animaciones de correr y saltar") and that he approves the cost in the panel on the right. Do not say the price: the panel shows the bridge's own quote. Then STOP and wait.
+5. The answer arrives as an event (`CLAUDE.md`, "Events from the panel on the right"): the drawing finished, stopped, or he declined. When it finished it is already a proposed version: look at `contact.png`, say in one line what to look at, and STOP.
 
 ## When the owner sends the drawing back
 `Changes requested on ... : <note>` means a new draft. Copy `piece.json` and `draw_request.json` into `v<N+1>`, change only the prompts or steps the note asks about (do not redraw what he liked: fewer steps cost less), and set `version` in the request to `<N+1>`. Run `pf quote` and ask for the cost again. Say in one line what changes.

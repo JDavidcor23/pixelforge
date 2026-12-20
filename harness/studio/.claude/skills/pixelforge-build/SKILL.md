@@ -64,9 +64,9 @@ Enemies and their AI, moving platforms, wall jump, dash, double jump, keys, door
 - `pf check <levels/id.json | game.json>` prints JSON:
   `{ "ok": bool, "errors": [...], "warnings": [...], "failingJump"?: { "from", "to", "needDx", "maxDx", "needRise", "maxRise" } }`
   Exit code 0 when ok, 1 otherwise.
-- `pf propose <kind>/<id> [--version <N>]` runs the piece's check; if it passes it seals the version (it becomes read-only) and shows it to the owner in the Build panel. It refuses a piece that fails its check, or one built on a piece the owner has not approved. Default: the latest draft.
+- `pf propose <kind>/<id> [--version <N>]` runs the piece's check; if it passes it seals the version (it becomes read-only) and shows it to the owner in the panel on the right. It refuses a piece that fails its check, or one built on a piece the owner has not approved. Default: the latest draft.
 - `pf status [<kind>/<id>]` prints what the owner approved, sent back (with his note), edited by hand, and what went stale. Run it at the start of every turn and before `pf preview`.
-- `pf quote <kind>/<id> [--version <N>]` checks the `draw_request.json` of the newest draft (or `<N>`) on your side: no network, no key, nothing written, nothing spent. It prints the reason in plain sentences when the request cannot become the piece, and otherwise asks the owner to approve the cost in the Build panel (the bridge prices it itself). His answer comes back as an event.
+- `pf quote <kind>/<id> [--version <N>]` checks the `draw_request.json` of the newest draft (or `<N>`) on your side: no network, no key, nothing written, nothing spent. It prints the reason in plain sentences when the request cannot become the piece, and otherwise asks the owner to approve the cost in the panel on the right (the bridge prices it itself). His answer comes back as an event.
 - `pf art bake <piece-dir>` turns `source.json` into `sheet.png`, `sheet.json` and `contact.png` (see skill `pixel-art`). `pf art import <piece-dir>` makes a new draft from an approved sheet. `pf art diff <kind>/<id> <vA> <vB>` counts the pixels that changed.
 - `pf preview [dir] [--force]` (default `.`) first runs the check on `game.json`; if it fails it refuses and prints the verdict (use `--force` only to look at a known-broken level, and say so to the owner; it never skips a piece check or an approval). It publishes only pieces the owner approved and refuses one that changed after approval. Otherwise it publishes the game to PixelForge and prints `{ ok, url, server, warnings }` where `url` is `http://localhost:5173/build?game=<slug>`; the slug comes from the folder name (lowercase, dashes), so name the game folder sensibly. It starts the dev server if needed. Give that URL to the owner. If `ok` is false because the server does not serve the game, report that error instead of the URL.
 
@@ -89,7 +89,7 @@ Kinds: `story`, `character` (the hero), `items`, `theme`, `music`, `sfx`. The id
 
 ## Draft and sealed
 - A version folder is a DRAFT while you write it. You may fix it in place; every write to its `piece.json` runs `pf check` on it and gives you the verdict.
-- `pf propose` SEALS it (writes `proposal.json`). From then on the folder is read-only for you, the owner sees it in the Build panel, and a change is a new folder `v<N+1>`. Version numbers only go up; a gap is fine.
+- `pf propose` SEALS it (writes `proposal.json`). From then on the folder is read-only for you, the owner sees it in the panel on the right, and a change is a new folder `v<N+1>`. Version numbers only go up; a gap is fine.
 - Only the owner approves, by clicking in the panel. Nothing you write can approve, and `pf status` is the only way you learn the answer.
 
 ## `piece.json`

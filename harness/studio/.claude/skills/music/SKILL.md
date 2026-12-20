@@ -5,7 +5,7 @@ description: Use to compose the game's music as data (a chiptune song per level 
 
 # Music
 
-You compose chiptune songs as data. The Build panel plays them, so the owner hears what you wrote. He approves or says why not.
+You compose chiptune songs as data. The panel on the right plays them, so the owner hears what you wrote. He approves or says why not.
 
 ## Ground rules
 - Ask the mood and the scene first (one question): "what should this level sound like?" with 2-4 options plus "other". The owner chooses the mood; you choose the notes.

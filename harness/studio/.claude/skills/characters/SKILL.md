@@ -10,8 +10,8 @@ The owner chooses who they are. You sharpen them with questions and a sheet, the
 ## Proposal first, then art (the hero)
 1. Ask what he wants (questions below), one per turn.
 2. Write the proposal in the chat, short: who they are and the story behind them (2 lines), 3 to 5 physical traits that make them look like that (red cape, big boots, big eyes), how they move (light and quick, heavy and sure) and the motions you will draw (idle, run, jump, fall). Ask "como te gusta?" in his language and wait. Do not draw yet.
-3. Only after he agrees, write `piece.json` (the `title`, `role`, `backstory`, `traits` and `movementFeel` in the owner's language, never English; ids, keys and the `motions` names stay English) in `assets/character/<id>/v<N>/` with the proposal as its `brief` (`role`, `backstory`, `traits`, `movementFeel`, `motions`, `palette`, `sizePx`), then follow the `pixel-art` skill: write the drawing request, run `pf quote`, and the owner approves the cost in the Build panel before the provider draws it (a labeled sketch is the fallback). The art follows the proposal exactly.
-4. The hero is approved in the Build panel, not in chat. Change rounds, at most two, follow `CLAUDE.md`.
+3. Only after he agrees, write `piece.json` (the `title`, `role`, `backstory`, `traits` and `movementFeel` in the owner's language, never English; ids, keys and the `motions` names stay English) in `assets/character/<id>/v<N>/` with the proposal as its `brief` (`role`, `backstory`, `traits`, `movementFeel`, `motions`, `palette`, `sizePx`), then follow the `pixel-art` skill: write the drawing request, run `pf quote`, and the owner approves the cost in the panel on the right before the provider draws it (a labeled sketch is the fallback). The art follows the proposal exactly.
+4. The hero is approved in the panel on the right, not in chat. Change rounds, at most two, follow `CLAUDE.md`.
 
 ## Ground rules
 - Ask who the villain is; never supply a default. If he has no idea, offer 3 clearly different archetypes as options and let him pick, mix or reject: an institution, a force of nature, a person, an inner flaw, a machine, a system that "just works that way".

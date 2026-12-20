@@ -1,6 +1,6 @@
 // `pf quote <kind>/<id> [--version N]`: checks a draft's `draw_request.json` locally (no key, no network, nothing
 // written) and asks the owner to approve the cost. The bridge prices the request itself and shows the quote in the
-// Build panel; this command only proves the request can become the piece and prints the marker the bridge reads.
+// panel on the right; this command only proves the request can become the piece and prints the marker the bridge reads.
 import { FORMAT_VERSION } from '../../../apps/editor/src/constants/studio-assets.ts'
 import { parsePieceId } from '../../../apps/editor/src/build/assets/piece-id.ts'
 import type { PieceRef } from '../../../apps/editor/src/build/types/studio-assets.types.ts'
@@ -56,6 +56,6 @@ export function runQuote(rest: string[]): number | undefined {
   }
   const { piece, version, steps } = result
   print(`${SHOWCASE_MARKER} ${JSON.stringify({ needs: 'spend', piece, version })}`)
-  print(`${piece} v${version}: ${steps} drawing steps checked (format ${FORMAT_VERSION.DRAW_REQUEST}); the owner approves the cost in the Build panel; read his answer with pf status ${piece}`)
+  print(`${piece} v${version}: ${steps} drawing steps checked (format ${FORMAT_VERSION.DRAW_REQUEST}); the owner approves the cost in the panel on the right; read his answer with pf status ${piece}`)
   return 0
 }

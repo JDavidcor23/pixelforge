@@ -617,7 +617,7 @@ class StudioInstructionsTest(unittest.TestCase):
                          "no_key", "no_balance", "over_cap", "check_failed"]:
             self.assertIn(fragment, text)
         skill = self.read(".claude", "skills", "pixel-art", "SKILL.md")
-        for fragment in ["pf quote", "ENGLISH", "hero-base", "approves the cost in the Build panel", '"provider": "sketch"', "never spend money"]:
+        for fragment in ["pf quote", "ENGLISH", "hero-base", "approves the cost in the panel on the right", '"provider": "sketch"', "never spend money"]:
             self.assertIn(fragment, skill)
         build = self.read(".claude", "skills", "pixelforge-build", "SKILL.md")
         for fragment in ["draw_request.json", "pf quote", "background-layer", "hero-base", "generator"]:
