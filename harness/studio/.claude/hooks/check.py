@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""PostToolUse check: after every write to a level or the manifest, run `pf` and hand the verdict back.
+"""PostToolUse check: after every write to a level, the manifest or a piece envelope, run `pf` and hand the verdict back.
 
-The builder never decides alone that a level works: this script compiles grids and checks
-levels and game.json, and a failing verdict is returned to the model as a blocking reason.
+The builder never decides alone that something works: this script compiles grids and checks levels,
+game.json and `assets/**/piece.json`, and a failing verdict is returned to the model as a blocking reason.
+A draft piece that fails its check can be fixed in place: only `pf propose` seals a version.
 """
 import json
 import os
@@ -10,6 +11,7 @@ import subprocess
 import sys
 
 TIMEOUT_S = 60
+PIECE_FILE = "piece.json"
 
 
 def respond(ok: bool, text: str) -> None:
@@ -28,6 +30,8 @@ def main() -> None:
 
     if relative.startswith("levels" + os.sep) and relative.endswith(".grid.json"):
         command = ["pf", "compile", relative]
+    elif relative.startswith("assets" + os.sep) and os.path.basename(relative) == PIECE_FILE:
+        command = ["pf", "check", relative]
     elif relative == "game.json" or (relative.startswith("levels" + os.sep) and relative.endswith(".json")):
         command = ["pf", "check", relative]
     else:
