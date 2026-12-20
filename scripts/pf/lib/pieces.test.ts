@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { after, beforeEach, describe, it } from 'node:test'
 
-import { resolvePieceFile, scanPieces } from './pieces.ts'
+import { checkEnvelopeStructure, resolvePieceFile, scanPieces } from './pieces.ts'
+import { validPiece } from '../../../apps/editor/src/build/assets/fixtures.ts'
 
 const roots: string[] = []
 let game = ''
@@ -148,5 +149,51 @@ describe('resolvePieceFile', () => {
     symlinkSync(outside, path.join(game, 'assets', 'character', 'hero', 'v2'))
 
     assert.equal(resolvePieceFile(game, ref(), allowed), null)
+  })
+})
+
+describe('checkEnvelopeStructure', () => {
+  function folder(kind: string, id: string, n: number, envelope: unknown): string {
+    const dir = version(kind, id, n, {})
+    if (envelope !== undefined) writeFileSync(path.join(dir, 'piece.json'), typeof envelope === 'string' ? envelope : JSON.stringify(envelope))
+    return dir
+  }
+
+  it('passes a well-formed envelope of the expected kind that agrees with its folder', () => {
+    const dir = folder('character', 'hero', 1, validPiece('character'))
+
+    assert.deepEqual(checkEnvelopeStructure(dir, 'character'), { ok: true, errors: [], warnings: [] })
+  })
+
+  it('reports a missing piece.json', () => {
+    const dir = folder('character', 'hero', 1, undefined)
+
+    assert.deepEqual(checkEnvelopeStructure(dir, 'character'), { ok: false, errors: ['piece.json not found in the version folder'], warnings: [] })
+  })
+
+  it('reports piece.json that is not JSON', () => {
+    const dir = folder('character', 'hero', 1, '{nope')
+
+    const verdict = checkEnvelopeStructure(dir, 'character')
+
+    assert.equal(verdict.ok, false)
+    assert.match(verdict.errors[0], /^piece\.json is not valid JSON/)
+  })
+
+  it('reports the parser error with its field path', () => {
+    const dir = folder('character', 'hero', 1, validPiece('character', { version: 0 }))
+
+    assert.deepEqual(checkEnvelopeStructure(dir, 'character').errors, ['Invalid piece: version must be a whole number of at least 1'])
+  })
+
+  it('reports a piece of another kind, another id or another version than its folder says', () => {
+    const wrongKind = folder('character', 'hero', 1, validPiece('music', { id: 'hero' }))
+    assert.deepEqual(checkEnvelopeStructure(wrongKind, 'character').errors, ['piece.json is a music piece but this folder holds a character'])
+
+    const wrongId = folder('character', 'knight', 1, validPiece('character'))
+    assert.deepEqual(checkEnvelopeStructure(wrongId, 'character').errors, ['piece.json says id "hero" but the folder is character/knight'])
+
+    const wrongVersion = folder('character', 'hero', 4, validPiece('character', { version: 2 }))
+    assert.deepEqual(checkEnvelopeStructure(wrongVersion, 'character').errors, ['piece.json says version 2 but the folder is v4'])
   })
 })

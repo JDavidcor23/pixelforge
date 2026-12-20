@@ -6,6 +6,9 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { after, describe, it } from 'node:test'
 
+import { validPiece } from '../../../apps/editor/src/build/assets/fixtures.ts'
+import { PIECE_KINDS } from '../../../apps/editor/src/constants/studio-assets.ts'
+import { PIECE_CHECKERS } from '../checkers/index.ts'
 import { PF_COMMAND_NAMES, PF_USAGE } from './index.ts'
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -30,7 +33,7 @@ after(() => roots.forEach((root) => rmSync(root, { recursive: true, force: true 
 
 describe('pf dispatcher', () => {
   it('lists the registered command names (the guard is tested against this list)', () => {
-    assert.deepEqual([...PF_COMMAND_NAMES], ['compile', 'check', 'preview'])
+    assert.deepEqual([...PF_COMMAND_NAMES], ['compile', 'check', 'preview', 'art', 'propose', 'status'])
     assert.ok(Object.isFrozen(PF_COMMAND_NAMES))
   })
 
@@ -107,5 +110,43 @@ describe('pf dispatcher', () => {
 
     assert.equal(run.code, 1)
     assert.equal(JSON.parse(run.stdout).hint, 'fix these first, or run pf preview --force to look at it anyway')
+  })
+})
+
+describe('commands that are not built yet', () => {
+  for (const name of ['art', 'propose', 'status']) {
+    it(`pf ${name} says so and exits 2, whatever its arguments`, () => {
+      for (const args of [[], ['bake', 'character/hero'], ['--version', '2']]) {
+        const run = pf(workDir(), name, ...args)
+
+        assert.equal(run.stdout, '', `${name} ${args.join(' ')}`)
+        assert.equal(run.stderr, `pf ${name} is not available yet\n`, `${name} ${args.join(' ')}`)
+        assert.equal(run.code, 2, `${name} ${args.join(' ')}`)
+      }
+    })
+  }
+
+  it('the usage line does not change: it still lists only the commands that work', () => {
+    assert.equal(pf(workDir(), 'frobnicate').stderr, USAGE)
+  })
+})
+
+describe('piece checkers', () => {
+  it('has exactly one checker per piece kind, and the registry cannot be changed', () => {
+    assert.deepEqual(Object.keys(PIECE_CHECKERS).sort(), [...PIECE_KINDS].sort())
+    assert.ok(Object.isFrozen(PIECE_CHECKERS))
+    for (const kind of PIECE_KINDS) assert.equal(typeof PIECE_CHECKERS[kind], 'function', kind)
+  })
+
+  it('each checker passes a valid envelope of its own kind and refuses one of another kind', () => {
+    for (const kind of PIECE_KINDS) {
+      const other = kind === 'story' ? 'music' : 'story'
+      const dir = workDir()
+      writeFileSync(path.join(dir, 'piece.json'), JSON.stringify(validPiece(kind)))
+      assert.equal(PIECE_CHECKERS[kind](dir).ok, true, `${kind} passes its own envelope`)
+
+      writeFileSync(path.join(dir, 'piece.json'), JSON.stringify(validPiece(other)))
+      assert.equal(PIECE_CHECKERS[kind](dir).ok, false, `${kind} refuses a ${other} envelope`)
+    }
   })
 })

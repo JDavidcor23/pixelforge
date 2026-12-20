@@ -3,9 +3,13 @@
 //   pf compile <levels/x.grid.json>   grid -> levels/x.json, prints the check verdict
 //   pf check <level.json|game.json>   prints a JSON verdict; exit 0 when beatable
 //   pf preview [game-dir] [--force]   publishes the game and prints its Build URL
+//   pf art, pf propose, pf status     the creative pipeline's commands (not built yet: they say so and exit 2)
+import { runArt } from './art.ts'
 import { runCheck } from './check.ts'
 import { runCompile } from './compile.ts'
 import { runPreview } from './preview.ts'
+import { runPropose } from './propose.ts'
+import { runStatus } from './status.ts'
 
 export const PF_USAGE = 'usage: pf compile <grid.json> | pf check <level.json|game.json> | pf preview [game-dir] [--force]'
 
@@ -16,6 +20,9 @@ const COMMANDS = {
   compile: runCompile,
   check: runCheck,
   preview: runPreview,
+  art: runArt,
+  propose: runPropose,
+  status: runStatus,
 } satisfies Record<string, PfHandler>
 
 export type PfCommandName = keyof typeof COMMANDS

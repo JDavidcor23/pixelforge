@@ -1,13 +1,14 @@
 // Finding pieces in a game folder and resolving one file safely. Security-sensitive: every segment is
 // validated, every step of the chain is `lstat`ed (a symlink anywhere is refused) and the real path must
 // stay inside `<game>/assets`.
-import { lstatSync, readdirSync, realpathSync, type Stats } from 'node:fs'
+import { lstatSync, readdirSync, readFileSync, realpathSync, type Stats } from 'node:fs'
 import path from 'node:path'
 
 import { GAME_SLUG_PATTERN } from '../../../apps/editor/src/constants/build-game.ts'
 import { PIECE_ASSETS_DIR, PIECE_FILE, PIECE_VERSION_FOLDER_PATTERN, PIECE_VERSION_FOLDER_PREFIX } from '../../../apps/editor/src/constants/studio-assets.ts'
 import { isPieceKind, isServableFileName } from '../../../apps/editor/src/build/assets/piece-id.ts'
-import type { PieceId, PieceKind } from '../../../apps/editor/src/build/types/studio-assets.types.ts'
+import { parsePiece } from '../../../apps/editor/src/build/assets/parse-piece.ts'
+import type { PieceCheckVerdict, PieceId, PieceKind } from '../../../apps/editor/src/build/types/studio-assets.types.ts'
 
 export interface ScannedVersion {
   piece: PieceId
@@ -99,4 +100,49 @@ export function resolvePieceFile(gameDir: string, ref: PieceFileRef, allowedFile
   }
   const real = realpathSync(current)
   return real.startsWith(`${assetsRoot}${path.sep}`) ? real : null
+}
+
+function readEnvelopeText(dir: string): string | null {
+  try {
+    return readFileSync(path.join(dir, PIECE_FILE.ENVELOPE), 'utf8')
+  } catch {
+    return null
+  }
+}
+
+/** `<kind>/<id>/v<N>` of a folder under `assets/`, when its path follows the layout; `null` otherwise. */
+function locationOf(dir: string): { kind: string; id: string; version: number } | null {
+  const [folder, id, kind, assets] = path.resolve(dir).split(path.sep).reverse()
+  const match = PIECE_VERSION_FOLDER_PATTERN.exec(folder ?? '')
+  return assets === PIECE_ASSETS_DIR && match !== null ? { kind, id, version: Number(match[1]) } : null
+}
+
+/**
+ * The structural check every kind starts with: `piece.json` exists, parses, is a piece of `kind`, and agrees with
+ * the folder it sits in. Each kind's own checker adds its rules on top (sheets, songs, sound effects).
+ */
+export function checkEnvelopeStructure(dir: string, kind: PieceKind): PieceCheckVerdict {
+  const fail = (error: string): PieceCheckVerdict => ({ ok: false, errors: [error], warnings: [] })
+  const text = readEnvelopeText(dir)
+  if (text === null) return fail(`${PIECE_FILE.ENVELOPE} not found in the version folder`)
+
+  let input: unknown
+  try {
+    input = JSON.parse(text)
+  } catch (error) {
+    return fail(`${PIECE_FILE.ENVELOPE} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  const parsed = parsePiece(input)
+  if (!parsed.ok) return fail(parsed.error)
+
+  const { piece } = parsed
+  if (piece.kind !== kind) return fail(`${PIECE_FILE.ENVELOPE} is a ${piece.kind} piece but this folder holds a ${kind}`)
+  const place = locationOf(dir)
+  if (place !== null) {
+    if (place.id !== piece.id) return fail(`${PIECE_FILE.ENVELOPE} says id "${piece.id}" but the folder is ${place.kind}/${place.id}`)
+    if (place.version !== piece.version) {
+      return fail(`${PIECE_FILE.ENVELOPE} says version ${piece.version} but the folder is ${PIECE_VERSION_FOLDER_PREFIX}${place.version}`)
+    }
+  }
+  return { ok: true, errors: [], warnings: [] }
 }
