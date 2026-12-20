@@ -1,7 +1,8 @@
 import { ApprovalBar } from './ApprovalBar/ApprovalBar'
-import { PieceTabs } from './PieceTabs/PieceTabs'
+import { PieceStrip } from './PieceStrip/PieceStrip'
 import { ShowcaseEmptyState } from './ShowcaseEmptyState/ShowcaseEmptyState'
 import { ShowcaseStaleBanner } from './ShowcaseStaleBanner/ShowcaseStaleBanner'
+import { SpendCard } from './SpendCard/SpendCard'
 import { useShowcasePanel } from './useShowcasePanel.hook'
 import { ViewerHost } from './ViewerHost/ViewerHost'
 import { SHOWCASE_COPY } from '@/constants/showcase-copy'
@@ -10,7 +11,7 @@ interface ShowcasePanelProps {
   isVisible: boolean
 }
 
-const LAYER = 'absolute inset-0 z-10 flex flex-col bg-surface transition-opacity duration-150 ease-out-strong motion-reduce:transition-none'
+const LAYER = '@container absolute inset-0 z-10 flex flex-col bg-surface transition-opacity duration-150 ease-out-strong motion-reduce:transition-none'
 
 /**
  * Lies over the game container. Hidden, it is only transparent, inert and out of the accessibility tree: the game
@@ -28,27 +29,36 @@ export function ShowcasePanel({ isVisible }: ShowcasePanelProps) {
       inert={!isVisible}
       className={`${LAYER} ${isVisible ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'}`}
     >
-      {panel.panelView !== 'ready' || piece === null || version === null ? (
+      {panel.panelView !== 'ready' || piece === null || version === null || panel.bar === null ? (
         <ShowcaseEmptyState view={panel.panelView} />
       ) : (
         <>
-          <PieceTabs pieces={panel.pieces} selected={piece.piece} onSelect={panel.selectPiece} />
+          <PieceStrip pieces={panel.pieces} selected={piece} failedPieces={panel.failedPieces} onSelect={panel.selectPiece} />
           {panel.isStaleNotice && <ShowcaseStaleBanner />}
           <ViewerHost
             piece={piece}
             version={version}
             state={panel.loadState}
             isVisible={isVisible}
+            overlay={panel.overlay}
             onRetry={panel.reload}
           />
-          <ApprovalBar
-            piece={piece}
-            version={version}
-            controller={panel.controller}
-            handEditHref={panel.handEditHref}
-            isLoading={panel.loadState.status === 'loading'}
-            onSelectVersion={panel.selectVersion}
-          />
+          {panel.spendEntry === null ? (
+            <ApprovalBar
+              piece={piece}
+              version={version}
+              view={panel.bar}
+              controller={panel.controller}
+              next={panel.nextPiece}
+              handEditHref={panel.handEditHref}
+              isLoading={panel.loadState.status === 'loading'}
+              onSelectNext={panel.selectPiece}
+              onSelectVersion={panel.selectVersion}
+              onChangesSent={panel.rememberRequest}
+            />
+          ) : (
+            <SpendCard entry={panel.spendEntry} controller={panel.spendController} spentUsd={panel.spentUsd} />
+          )}
         </>
       )}
     </section>

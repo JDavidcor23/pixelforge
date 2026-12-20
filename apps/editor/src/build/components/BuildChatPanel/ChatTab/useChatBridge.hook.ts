@@ -80,7 +80,8 @@ export function useChatBridge({ drivesPreview = true }: ChatBridgeOptions = {}) 
           if (!isCurrent()) return
           dispatch({ type: 'pipeline-event', event })
           // The event names the piece; /state has its whole history and the hashes.
-          if (event.type === 'showcase') void refresh()
+          // /state has the whole history, the hashes and the money spent (a failed drawing may have charged part).
+          if (event.type === 'showcase' || event.type === 'spend-result') void refresh()
         },
       )
 
@@ -143,6 +144,7 @@ export function useChatBridge({ drivesPreview = true }: ChatBridgeOptions = {}) 
     activity: state.activity,
     items: state.items,
     pieces: state.pieces,
+    spend: state.spend,
     showcaseMode: state.showcaseMode,
     pendingCount: state.pending.length,
     send,

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { validCharacterSheet, validPiece, validThemeSheet } from '@/build/assets/fixtures'
-import { loadShowcasePiece, type LoadShowcaseDeps } from './load-showcase-piece'
+import { loadShowcasePiece, viewDataUrls, type LoadShowcaseDeps } from './load-showcase-piece'
 import type { PieceSummary } from '@/types/studio-chat.types'
 
 const BRIDGE_URL = 'http://127.0.0.1:4300'
@@ -76,6 +76,46 @@ describe('loadShowcasePiece', () => {
     expect(result).toMatchObject({ ok: true, data: { kind: 'sheet', sheet: { frames: { bg: expect.any(Object) } } } })
   })
 
+  it('loads each parallax layer of a theme as bytes too, keeping its depth and scroll', async () => {
+    const layered = { ...validThemeSheet(), layers: [{ file: 'layer-far.png', depth: 'far', scroll: 0.2 }, { file: 'layer-near.png', depth: 'near', scroll: 0.8 }] }
+    const urls = ['blob:sheet', 'blob:far', 'blob:near']
+    const { deps, fetchBlob } = fakeDeps(
+      {
+        '/asset/theme/forest/v2/sheet.json': jsonBlob(layered),
+        '/asset/theme/forest/v2/sheet.png': pngBlob(),
+        '/asset/theme/forest/v2/layer-far.png': pngBlob(),
+        '/asset/theme/forest/v2/layer-near.png': pngBlob(),
+      },
+      { createObjectUrl: () => urls.shift() ?? 'blob:x' },
+    )
+
+    const result = await loadShowcasePiece(deps, summary('theme/forest'), 2)
+
+    expect(fetchBlob.mock.calls.map(([path]) => path)).toEqual(expect.arrayContaining(['/asset/theme/forest/v2/layer-far.png', '/asset/theme/forest/v2/layer-near.png']))
+    expect(result).toMatchObject({ ok: true, data: { kind: 'sheet', layerImages: [{ file: 'layer-far.png', depth: 'far', scroll: 0.2 }, { file: 'layer-near.png', depth: 'near', scroll: 0.8 }] } })
+    if (result.ok && result.data.kind === 'sheet') result.data.layerImages?.forEach((layer) => expect(layer.url.startsWith('blob:')).toBe(true))
+  })
+
+  it('a layer whose file cannot be read is left out; the rest of the theme still loads', async () => {
+    const layered = { ...validThemeSheet(), layers: [{ file: 'layer-far.png', depth: 'far', scroll: 0.2 }] }
+    const { deps } = fakeDeps({
+      '/asset/theme/forest/v2/sheet.json': jsonBlob(layered),
+      '/asset/theme/forest/v2/sheet.png': pngBlob(),
+    })
+
+    const result = await loadShowcasePiece(deps, summary('theme/forest'), 2)
+
+    expect(result).toMatchObject({ ok: true, data: { kind: 'sheet', layerImages: [] } })
+  })
+
+  it('a theme with no layers gets no layerImages at all', async () => {
+    const { deps } = fakeDeps({ '/asset/theme/forest/v2/sheet.json': jsonBlob(validThemeSheet()), '/asset/theme/forest/v2/sheet.png': pngBlob() })
+
+    const result = await loadShowcasePiece(deps, summary('theme/forest'), 2)
+
+    expect(result.ok && result.data.kind === 'sheet' && 'layerImages' in result.data).toBe(false)
+  })
+
   it('a story needs the envelope only, no bytes', async () => {
     const { deps, fetchBlob, fetchEnvelope } = fakeDeps({})
 
@@ -107,5 +147,14 @@ describe('loadShowcasePiece', () => {
     expect((await loadShowcasePiece(fakeDeps({ ...complete, '/asset/character/hero/v2/sheet.json': null }).deps, hero, 2)).ok).toBe(false)
     expect((await loadShowcasePiece(fakeDeps({ ...complete, '/asset/character/hero/v2/sheet.json': new Blob(['not json']) }).deps, hero, 2)).ok).toBe(false)
     expect((await loadShowcasePiece(fakeDeps({ ...complete, '/asset/character/hero/v2/sheet.json': jsonBlob({ formatVersion: 1 }) }).deps, hero, 2)).ok).toBe(false)
+  })
+})
+
+describe('viewDataUrls', () => {
+  it('lists every blob URL a sheet view holds, so all of them are revoked together', () => {
+    const data = { kind: 'sheet' as const, envelope: validPiece('theme'), sheet: validThemeSheet(), imageUrl: 'blob:a', layerImages: [{ file: 'layer-far.png' as const, depth: 'far' as const, scroll: 0.2, url: 'blob:b' }] }
+
+    expect(viewDataUrls(data)).toEqual(['blob:a', 'blob:b'])
+    expect(viewDataUrls({ kind: 'audio' })).toEqual([])
   })
 })

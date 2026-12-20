@@ -24,19 +24,25 @@ describe('loadAudioSource', () => {
     expect(result.ok && result.mood).toBe(validPiece('music').brief.mood)
   })
 
-  it('reads a sound effect with no mood', async () => {
-    const fetchBlob = fetchFrom({ 'sfx.json': validSfx() })
+  it('reads a sound effect with no mood and the line that says when it sounds', async () => {
+    const fetchBlob = fetchFrom({ 'sfx.json': validSfx(), 'piece.json': validPiece('sfx') })
 
     const result = await loadAudioSource({ kind: 'sfx', id: 'coin', version: 1 }, fetchBlob)
 
-    expect(result).toEqual({ ok: true, raw: validSfx(), mood: null })
-    expect(fetchBlob).toHaveBeenCalledTimes(1)
+    expect(result).toEqual({ ok: true, raw: validSfx(), mood: null, when: validPiece('sfx').brief.description })
+    expect(fetchBlob).toHaveBeenCalledWith('/asset/sfx/coin/v1/piece.json')
+  })
+
+  it('a music piece has no "cuándo suena" line', async () => {
+    const result = await loadAudioSource({ kind: 'music', id: 'theme', version: 1 }, fetchFrom({ 'song.json': validSong(), 'piece.json': validPiece('music') }))
+
+    expect(result).toMatchObject({ ok: true, when: null })
   })
 
   it('still plays when only the envelope is missing', async () => {
     const result = await loadAudioSource({ kind: 'music', id: 'theme', version: 1 }, fetchFrom({ 'song.json': validSong() }))
 
-    expect(result).toMatchObject({ ok: true, mood: null })
+    expect(result).toMatchObject({ ok: true, mood: null, when: null })
   })
 
   it('reports a fetch failure when the bytes are missing', async () => {

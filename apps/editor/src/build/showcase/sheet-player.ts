@@ -3,13 +3,6 @@ import { SHEET_VIEW } from '@/constants/build-screen'
 import type { AnimatedSheetSpec, FrameRect, SheetAnimation } from '@/build/types/studio-assets.types'
 import type { SheetPlayback } from './showcase.types'
 
-const ONE_SCALE = 1
-
-/** The largest integer scale (8x, 4x, 2x, 1x) at which one frame still fits the stage width; never a fraction. */
-export function integerScale(frameSide: number, stageWidth: number): number {
-  return SHEET_VIEW.SCALES.find((scale) => frameSide * scale <= stageWidth) ?? ONE_SCALE
-}
-
 export function motionNames(sheet: AnimatedSheetSpec): string[] {
   return Object.keys(sheet.animations)
 }

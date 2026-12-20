@@ -7,6 +7,8 @@ import type {
   PieceEnvelope,
   PieceId,
   SheetSpec,
+  ThemeLayerDepth,
+  ThemeLayerFile,
 } from '@/build/types/studio-assets.types'
 import type { ActionResponse } from '@/types/studio-chat.types'
 
@@ -49,12 +51,22 @@ export interface ApprovalBarInput {
 
 // ── Loaded piece (what a viewer draws) ──────────────────────────────────────
 
+/** One parallax layer of a theme, loaded: its picture is a `blob:` URL like the sheet's. */
+export interface ThemeLayerImage {
+  file: ThemeLayerFile
+  depth: ThemeLayerDepth
+  scroll: number
+  url: string
+}
+
 export interface SheetViewData {
   kind: 'sheet'
   envelope: PieceEnvelope
   sheet: SheetSpec
   /** A `blob:` URL of `sheet.png`; a viewer never gets a bridge URL (plan 4.3.1). */
   imageUrl: string
+  /** Only a theme that has parallax layers; a layer whose file could not be read is left out. */
+  layerImages?: ThemeLayerImage[]
 }
 
 export interface StoryViewData {

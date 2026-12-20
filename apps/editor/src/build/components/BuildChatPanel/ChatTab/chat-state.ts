@@ -1,5 +1,6 @@
 import { INITIAL_SHOWCASE_MODE, chooseGame, openShowcase, proposeToShowcase } from '@/build/showcase/showcase-mode'
 import { applyPieceStatus, applyShowcasePiece } from '@/build/showcase/pieces-state'
+import { applySpendEvent, INITIAL_SPEND_STATE, loadSpendSnapshot, type SpendState } from '@/build/showcase/spend-state'
 import type { ShowcaseModeState } from '@/build/showcase/showcase.types'
 import type {
   ChatAction,
@@ -12,7 +13,7 @@ import type {
 } from '@/types/studio-chat.types'
 
 /** The chat state plus what the showcase panel needs: the sealed pieces and which view is up (ADR 0014: all in one reducer). */
-export type StudioState = ChatState & ShowcaseModeState & { pieces: PieceSummary[] }
+export type StudioState = ChatState & ShowcaseModeState & { pieces: PieceSummary[]; spend: SpendState }
 
 /** Chat actions plus the showcase's: a piece event, or the owner moving between "Juego" and "Presentación". */
 export type StudioAction =
@@ -30,6 +31,7 @@ export const INITIAL_CHAT_STATE: StudioState = {
   activity: null,
   items: [],
   pieces: [],
+  spend: INITIAL_SPEND_STATE,
   ...INITIAL_SHOWCASE_MODE,
 }
 
@@ -55,8 +57,11 @@ function applyPipelineEvent(state: StudioState, event: StudioPipelineEvent): Stu
     const pieces = applyPieceStatus(state.pieces, event)
     return pieces === state.pieces ? state : { ...state, pieces }
   }
-  // Spend events carry no piece summary: the showcase panel reads them itself (the state ignores them here).
-  if (event.type !== 'showcase') return state
+  // Spend events carry no piece summary: they only move the spend part, which the panel draws the card from.
+  if (event.type !== 'showcase') {
+    const spend = applySpendEvent(state.spend, event)
+    return spend === state.spend ? state : { ...state, spend }
+  }
   const pieces = applyShowcasePiece(state.pieces, event.reason, event.piece)
   // A hand edit is the owner's own doing: it updates the piece but never opens or badges the panel.
   if (event.reason === 'edited') return { ...state, pieces }
@@ -83,6 +88,7 @@ export function chatReducer(state: StudioState, action: StudioAction): StudioSta
         activity: busy ? state.activity : null,
         items: mergeItems(state.items, messages.map(toItem)),
         pieces: action.state.pieces ?? [],
+        spend: loadSpendSnapshot(state.spend, action.state.spend),
       }
     }
 

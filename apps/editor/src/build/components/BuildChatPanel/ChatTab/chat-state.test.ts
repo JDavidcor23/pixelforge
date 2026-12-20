@@ -179,15 +179,30 @@ describe('chatReducer: showcase pieces', () => {
     expect(state.pieces[1]).toBe(before.pieces[1])
   })
 
-  it('spend events leave the chat state exactly as it was (the showcase panel reads them)', () => {
+  it('spend events change only the spend part of the state (the showcase panel draws the card from it)', () => {
     const before = withPieces([piece('hero')])
-    const events: StudioPipelineEvent[] = [
-      { type: 'spend-request', piece: 'character/hero', version: 1, requestHash: `sha256:${'ab'.repeat(32)}`, quote: { usd: 0.1, generations: 12, steps: [] }, balanceUsd: null, capUsd: 3, spentUsd: 0 },
-      { type: 'spend-progress', piece: 'character/hero', version: 1, step: 1, total: 2, label: 'x' },
-      { type: 'spend-result', piece: 'character/hero', version: 1, ok: false, error: 'x' },
-    ]
+    const request = { piece: 'character/hero', version: 1, requestHash: `sha256:${'ab'.repeat(32)}`, quote: { usd: 0.1, generations: 12, steps: [] }, balanceUsd: null, capUsd: 3, spentUsd: 0 }
 
-    for (const event of events) expect(chatReducer(before, { type: 'pipeline-event', event })).toBe(before)
+    const quoted = chatReducer(before, { type: 'pipeline-event', event: { type: 'spend-request', ...request } })
+    expect(quoted.spend.entries).toEqual([expect.objectContaining({ piece: 'character/hero', phase: 'quoted' })])
+    expect(quoted).toEqual({ ...before, spend: quoted.spend })
+
+    const drawing = chatReducer(quoted, { type: 'pipeline-event', event: { type: 'spend-progress', piece: 'character/hero', version: 1, step: 1, total: 2, label: 'x' } })
+    expect(drawing.spend.entries[0]).toMatchObject({ phase: 'drawing', progress: { step: 1, total: 2 } })
+
+    const failed = chatReducer(drawing, { type: 'pipeline-event', event: { type: 'spend-result', piece: 'character/hero', version: 1, ok: false, error: 'x' } })
+    expect(failed.spend.entries[0].phase).toBe('failed')
+    expect(failed.pieces).toBe(before.pieces)
+  })
+
+  it('/state brings the cap, the spent money and the quotes still waiting', () => {
+    const request = { piece: 'character/hero', version: 1, requestHash: `sha256:${'ab'.repeat(32)}`, quote: { usd: 0.1, generations: 12, steps: [] }, balanceUsd: 4, capUsd: 3, spentUsd: 1 }
+    const state = chatReducer(INITIAL_CHAT_STATE, {
+      type: 'state-loaded',
+      state: { game: 'g', busy: false, messages: [], preview: null, spend: { capUsd: 3, spentUsd: 1, pending: [request] } },
+    })
+
+    expect(state.spend).toMatchObject({ capUsd: 3, spentUsd: 1, entries: [expect.objectContaining({ phase: 'quoted' })] })
   })
 
   it('a piece-status event marks the pieces it names as stale and ignores an unknown piece', () => {

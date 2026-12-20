@@ -3,6 +3,7 @@ import { CircleAlert, Loader2 } from 'lucide-react'
 import { VIEWERS } from '../viewers/viewer-registry'
 import { FOCUS_RING } from '@/constants/focus-ring'
 import { SHOWCASE_COPY } from '@/constants/showcase-copy'
+import type { StageOverlay } from '@/build/showcase/bar-view'
 import type { ShowcaseLoadState } from '@/build/showcase/showcase.types'
 import type { PieceSummary } from '@/types/studio-chat.types'
 
@@ -11,15 +12,17 @@ interface ViewerHostProps {
   version: number
   state: ShowcaseLoadState
   isVisible: boolean
+  /** While the studio redoes the piece: the old version is dimmed and wears what he asked for. */
+  overlay: StageOverlay | null
   onRetry: () => void
 }
 
 /** Picks the viewer of the piece's kind and shows loading and error around it. The approval bar is not in here. */
-export function ViewerHost({ piece, version, state, isVisible, onRetry }: ViewerHostProps) {
+export function ViewerHost({ piece, version, state, isVisible, overlay, onRetry }: ViewerHostProps) {
   const Viewer = VIEWERS[piece.kind]
 
   return (
-    <div className="@container min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+    <div className="@container relative min-h-0 flex-1 overflow-y-auto p-3 pb-4 sm:p-4 sm:pb-4">
       {state.status === 'loading' && (
         <p role="status" className="flex min-h-48 items-center justify-center">
           <Loader2 className="size-5 animate-spin text-muted motion-reduce:animate-none" aria-hidden />
@@ -43,7 +46,14 @@ export function ViewerHost({ piece, version, state, isVisible, onRetry }: Viewer
         </div>
       )}
 
-      {state.status === 'ready' && <Viewer piece={piece} version={version} data={state.data} isVisible={isVisible} />}
+      {state.status === 'ready' && (
+        <div className={`mx-auto max-w-4xl transition-opacity duration-200 ease-out-strong motion-reduce:transition-none ${overlay?.isDimmed ? 'opacity-50' : ''}`}>
+          <Viewer piece={piece} version={version} data={state.data} isVisible={isVisible} />
+        </div>
+      )}
+      {overlay?.text != null && (
+        <p className="absolute inset-x-3 bottom-3 line-clamp-3 rounded border border-line-strong bg-sunken/80 px-3 py-2 text-ui text-ink">{overlay.text}</p>
+      )}
     </div>
   )
 }

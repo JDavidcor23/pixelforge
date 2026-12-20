@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BUILD_AUDIO_VIEWER_COPY } from '@/constants/build-audio-viewer'
-import { buildFactCells, pickFactGridClass } from './audio-facts'
+import { buildFactCells, formatDuration, pickFactGridClass } from './audio-facts'
 
 describe('buildFactCells', () => {
   it('lists the pace, the bars, the mood and the loop of a song', () => {
@@ -40,5 +40,18 @@ describe('pickFactGridClass', () => {
     expect(pickFactGridClass(3)).toBe('grid-cols-3')
     expect(pickFactGridClass(2)).toBe('grid-cols-2')
     expect(pickFactGridClass(4)).toBe('grid-cols-2')
+  })
+})
+
+describe('formatDuration', () => {
+  it('writes minutes and two-digit seconds, rounding to the nearest second', () => {
+    expect(formatDuration(0)).toBe('0:00')
+    expect(formatDuration(8.2)).toBe('0:08')
+    expect(formatDuration(65.6)).toBe('1:06')
+    expect(formatDuration(600)).toBe('10:00')
+  })
+
+  it('never goes below zero', () => {
+    expect(formatDuration(-3)).toBe('0:00')
   })
 })

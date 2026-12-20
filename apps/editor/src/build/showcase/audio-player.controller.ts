@@ -3,7 +3,9 @@ import type { OscillatorType } from '@/types/audio'
 import { AUDIO_PLAYER_ERRORS, AUDIO_PLAYER_STATUS, AUDIO_VIEWER_SAMPLE_RATE } from '@/constants/build-audio-viewer'
 import { parseSfx } from '../assets/parse-sfx'
 import { parseSong } from '../assets/parse-song'
+import { renderSfxSamples } from '../audio/sfx-samples'
 import type { RenderedSong } from '../audio/chip-synth'
+import { computePeaks, type Peak } from './waveform'
 import type { SfxSpec, SongSpec } from '../types/studio-assets.types'
 
 export type AudioPlayerStatus = (typeof AUDIO_PLAYER_STATUS)[keyof typeof AUDIO_PLAYER_STATUS]
@@ -31,6 +33,12 @@ export interface AudioPlayerState {
   facts: AudioFacts | null
 }
 
+/** The real outline of the loaded sound and how long it lasts. */
+export interface AudioWaveform {
+  peaks: Peak[]
+  durationSeconds: number
+}
+
 export interface AudioPlayerDeps {
   /** Called once, on the first Play: a browser blocks an `AudioContext` made before a click. */
   createContext: () => AudioContext
@@ -45,6 +53,8 @@ export interface AudioPlayer {
   loadMusic: (raw: unknown) => void
   loadSfx: (raw: unknown) => void
   reportError: (error: AudioPlayerError) => void
+  /** The outline of the loaded sound from its real samples; `null` when nothing is loaded. Makes no audio context. */
+  waveform: (columns: number) => AudioWaveform | null
   /** Music: start the loop. Sound effect: play it once. Never throws. */
   play: () => void
   stop: () => void
@@ -164,6 +174,19 @@ export function createAudioPlayer(deps: AudioPlayerDeps): AudioPlayer {
       endSource()
       loaded = null
       fail(error)
+    },
+    waveform(columns) {
+      if (loaded === null || state.status === AUDIO_PLAYER_STATUS.ERROR) return null
+      if (loaded.kind === 'sfx') {
+        const samples = renderSfxSamples(loaded.sfx.synth, AUDIO_VIEWER_SAMPLE_RATE)
+        return { peaks: computePeaks(samples, columns), durationSeconds: samples.length / AUDIO_VIEWER_SAMPLE_RATE }
+      }
+      try {
+        rendered ??= deps.renderSong(loaded.song, AUDIO_VIEWER_SAMPLE_RATE)
+        return { peaks: computePeaks(rendered.samples, columns), durationSeconds: rendered.samples.length / rendered.sampleRate }
+      } catch {
+        return null
+      }
     },
     play() {
       if (loaded === null || state.status === AUDIO_PLAYER_STATUS.ERROR || state.status === AUDIO_PLAYER_STATUS.PLAYING) return

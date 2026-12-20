@@ -227,4 +227,54 @@ describe('audio player controller', () => {
     player.loadMusic(validSong())
     expect(listener).toHaveBeenCalledTimes(1)
   })
+
+  describe('waveform', () => {
+    it('draws a song from its real samples, in the number of columns asked, and says how long it lasts', () => {
+      const { player } = setup()
+      player.loadMusic(validSong())
+
+      const wave = player.waveform(4)
+
+      expect(wave?.peaks).toEqual([
+        { min: 0, max: 0.5 },
+        { min: -0.5, max: 0.25 },
+        { min: 0, max: 0.5 },
+        { min: -0.5, max: 0.25 },
+      ])
+      expect(wave?.durationSeconds).toBeCloseTo(RENDERED.samples.length / RENDERED.sampleRate)
+    })
+
+    it('renders the song once: Play reuses what the waveform already rendered, and no audio context is made for it', () => {
+      const { player, renderSong, createContext } = setup()
+      player.loadMusic(validSong())
+
+      player.waveform(8)
+      player.waveform(16)
+      player.play()
+
+      expect(renderSong).toHaveBeenCalledTimes(1)
+      expect(createContext).toHaveBeenCalledTimes(1)
+    })
+
+    it('draws a sound effect from its own recipe', () => {
+      const { player, createContext } = setup()
+      player.loadSfx(validSfx())
+
+      const wave = player.waveform(10)
+
+      expect(wave?.peaks).toHaveLength(10)
+      expect(wave?.durationSeconds).toBeCloseTo(0.681)
+      expect(createContext).not.toHaveBeenCalled()
+    })
+
+    it('has no waveform before a sound is loaded or after it is closed', () => {
+      const { player } = setup()
+      expect(player.waveform(4)).toBeNull()
+
+      player.loadSfx(validSfx())
+      player.close()
+
+      expect(player.waveform(4)).toBeNull()
+    })
+  })
 })

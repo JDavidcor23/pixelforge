@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { prefersReducedMotion } from '../../prefers-reduced-motion'
 import {
   advancePlayback,
   currentFrame,
@@ -10,13 +11,8 @@ import {
   stepPlayback,
   togglePlay,
 } from '@/build/showcase/sheet-player'
-import { SHEET_VIEW } from '@/constants/build-screen'
 import type { SheetPlayback } from '@/build/showcase/showcase.types'
 import type { AnimatedSheetSpec, FrameRect } from '@/build/types/studio-assets.types'
-
-function prefersReducedMotion(): boolean {
-  return window.matchMedia(SHEET_VIEW.REDUCED_MOTION_QUERY).matches
-}
 
 function toSnapshot(sheet: AnimatedSheetSpec, playback: SheetPlayback) {
   const { position, total } = frameCounter(sheet, playback)

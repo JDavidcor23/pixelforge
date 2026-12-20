@@ -13,7 +13,7 @@ export interface AudioSourceLocator {
 
 /** `raw` is the song or sound-effect file, still unparsed: the player parses it. */
 export type AudioSourceResult =
-  | { ok: true; raw: unknown; mood: string | null }
+  | { ok: true; raw: unknown; mood: string | null; when: string | null }
   | { ok: false; error: AudioPlayerError }
 
 /** The bridge route's answer: the bytes, or `null` when it refuses or is unreachable. */
@@ -31,26 +31,37 @@ async function readJson(fetchBlob: FetchAssetBlob, path: string): Promise<{ ok: 
   }
 }
 
-async function readMood(fetchBlob: FetchAssetBlob, locator: AudioSourceLocator): Promise<string | null> {
+interface EnvelopeFacts {
+  mood: string | null
+  when: string | null
+}
+
+const NO_FACTS: EnvelopeFacts = { mood: null, when: null }
+
+/** The mood of a song, or the line that says when a sound plays, from the piece's own envelope. */
+async function readEnvelopeFacts(fetchBlob: FetchAssetBlob, locator: AudioSourceLocator): Promise<EnvelopeFacts> {
   try {
     const envelope = await readJson(fetchBlob, pieceAssetPath(locator.kind, locator.id, locator.version, PIECE_FILE.ENVELOPE))
-    if (!envelope.ok) return null
+    if (!envelope.ok) return NO_FACTS
     const parsed = parsePiece(envelope.value)
-    return parsed.ok && parsed.piece.kind === 'music' ? parsed.piece.brief.mood : null
+    if (!parsed.ok) return NO_FACTS
+    if (parsed.piece.kind === 'music') return { mood: parsed.piece.brief.mood, when: null }
+    if (parsed.piece.kind === 'sfx') return { mood: null, when: parsed.piece.brief.description }
+    return NO_FACTS
   } catch {
-    return null
+    return NO_FACTS
   }
 }
 
 /**
- * Fetches the bytes of one version through the bridge (never a bridge URL in a tag) and the mood from its
- * envelope. A missing envelope costs only the mood cell. It never throws.
+ * Fetches the bytes of one version through the bridge (never a bridge URL in a tag) and the mood (or the "when it
+ * sounds" line) from its envelope. A missing envelope costs only that. It never throws.
  */
 export async function loadAudioSource(locator: AudioSourceLocator, fetchBlob: FetchAssetBlob): Promise<AudioSourceResult> {
   try {
     const path = pieceAssetPath(locator.kind, locator.id, locator.version, FILE_BY_KIND[locator.kind])
-    const [source, mood] = await Promise.all([readJson(fetchBlob, path), locator.kind === 'music' ? readMood(fetchBlob, locator) : null])
-    return source.ok ? { ok: true, raw: source.value, mood } : source
+    const [source, facts] = await Promise.all([readJson(fetchBlob, path), readEnvelopeFacts(fetchBlob, locator)])
+    return source.ok ? { ok: true, raw: source.value, ...facts } : source
   } catch {
     return { ok: false, error: AUDIO_PLAYER_ERRORS.FETCH }
   }

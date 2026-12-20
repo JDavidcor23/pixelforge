@@ -14,28 +14,19 @@ export const SHOWCASE_COPY = {
   PIECES_LABEL: 'Piezas del estudio',
   KIND_CHARACTER: 'Personaje',
   KIND_ITEMS: 'Objetos',
-  KIND_THEME: 'Ambiente',
+  KIND_THEME: 'Mundo',
   KIND_STORY: 'Historia',
   KIND_MUSIC: 'Música',
-  KIND_SFX: 'Sonido',
-  STATUS_PENDING: 'Pendiente',
-  STATUS_APPROVED: 'Aprobado',
-  STATUS_CHANGES: 'Cambios pedidos',
-  STATUS_STALE: 'Desactualizado',
-  STATUS_TAMPERED: 'Modificada',
+  KIND_SFX: 'Sonidos',
   VERSION_LABEL: 'Versión',
   VERSION_ARIA: 'Versión {n}',
   VERSION_ITEM: 'v{n}',
-  MOTION_LABEL: 'Movimiento',
   FRAME_PREV: 'Cuadro anterior',
   FRAME_NEXT: 'Cuadro siguiente',
   FRAME_COUNTER: '{n}/{total}',
   PLAY: 'Reproducir',
   PAUSE: 'Pausar',
-  ON_BACKGROUND: 'Sobre el fondo',
   STAGE_ARIA: '{title}, {motion}, versión {n}',
-  TRAITS_LABEL: 'Cómo es',
-  BACKSTORY_LABEL: 'Su historia',
   STORY_LABEL: 'Historia',
   APPROVE: 'Me gusta',
   APPROVED_NOTE: 'El estudio lo verá en tu próximo mensaje.',
@@ -56,16 +47,71 @@ export const SHOWCASE_COPY = {
   EVENT_EDITED: 'Editaste {title} a mano (v{n})',
   EVENT_SPEND_APPROVED: 'Aprobaste el gasto para dibujar {title} (v{n})',
   EVENT_SPEND_DECLINED: 'Dijiste que no al gasto para dibujar {title} (v{n})',
+  PENDING_PILL: 'Te esperan {n} por revisar',
+  PENDING_PILL_ARIA: 'Ir a la primera pieza por revisar',
+  SKETCH_TAG: 'Boceto',
+  SKETCH_HINT: 'Es un boceto. Dibújalo de verdad para ver todos los detalles.',
+  DRAW_FOR_REAL: 'Dibujar de verdad',
+  DRAW_FOR_REAL_NOTE: 'Dibújalo de verdad con el generador de imágenes.',
+  ALL_DONE: 'Todo listo',
+  NEXT_PIECE: 'Ver la siguiente: {piece}',
+  RETRY_DRAW: 'Intentar de nuevo',
+  REQUESTED_OVERLAY: 'Pediste: "{note}"',
+  COST_LINE: 'Pedir cambios cuesta unos {usd} dólares',
+  STORY_CARD: 'Su historia',
+  RECOGNIZE: 'Cómo lo reconoces',
+  PALETTE_LABEL: 'Colores',
+  POSES_LABEL: 'Cómo se mueve',
+  FRAMES_LABEL: 'Cuadros de {motion}',
+  WORLD_ARIA: 'El mundo de {title}',
+  PARTS_LABEL: 'Piezas del mundo',
+  CAST_LABEL: 'El reparto',
+  CAST_LISTEN: 'Escuchar {name}',
+  CAST_HERO: 'Héroe',
+  MUSIC_MOOD: 'Ánimo: {mood}',
+  MUSIC_LOOPS: 'Se repite',
+  MUSIC_ONCE: 'Una vez',
+  WAVE_ARIA: 'La forma del sonido de {title}',
+  SFX_WHEN: 'Cuándo suena',
+  SFX_LISTEN: 'Escuchar',
 } as const
 
-/** What the theme sheet viewer calls each rectangle; a name not listed here shows as written. */
-export const THEME_FRAME_LABELS: Readonly<Record<string, string>> = {
-  solid: 'Bloque',
-  thin: 'Viga',
-  spikes: 'Pinchos',
-  goal: 'Meta',
-  bg: 'Fondo',
-}
+/** The four chips of a piece in the strip (text and a dot, never color alone). */
+export const CHIP_COPY = {
+  new: 'Nueva',
+  approved: 'Aprobada',
+  changes: 'Con cambios',
+  failed: 'Fallida',
+} as const
+
+/** The pinned bar, one entry per state: the label, the line under it and (when it has one) the primary. */
+export const BAR_COPY = {
+  pending: { label: 'El estudio espera tu respuesta', line: 'Mírala con calma y dime qué opinas.', primary: 'Me gusta' },
+  approved: { label: 'Aprobada', line: 'Ya está en tu juego. Puedes cambiarla cuando quieras.' },
+  changes: { label: 'El estudio está haciendo tus cambios', line: 'Te aviso en cuanto esté lista la nueva versión.' },
+  tampered: { label: 'Modificada', line: 'Esta versión cambió. Pide una nueva al estudio.' },
+} as const
+
+/** The spend card: asking the owner before a provider draws, drawing, and failing. */
+export const SPEND_COPY = {
+  QUOTE_LABEL: 'Dibujando con el generador de imágenes',
+  QUOTE_LINE: 'Costará unos {usd} dólares. Te quedan {balance}.',
+  QUOTE_LINE_NO_BALANCE: 'Costará unos {usd} dólares. No pude revisar cuánto saldo te queda.',
+  APPROVE: 'Sí, dibújalo',
+  DECLINE: 'Ahora no',
+  DRAWING_LABEL: 'Dibujando {step} de {total}',
+  DRAWING_STARTING: 'Empezando a dibujar',
+  DRAWING_LINE: 'No cierres esta pantalla.',
+  FAILED_LABEL: 'No se pudo dibujar',
+  NOTHING_CHARGED: 'No se cobró nada.',
+  BALANCE_UNIT: '{amount} dólares',
+  REASONS: {
+    no_balance: 'No hay saldo para dibujar.',
+    over_cap: 'Llegaste al máximo de gasto de este juego.',
+    request_changed: 'La petición cambió. Pídelo otra vez.',
+    generic: 'Algo salió mal al dibujar.',
+  },
+} as const
 
 /** Quick ideas under "Quiero cambios". Their labels are joined into the note the studio reads. */
 export const CHANGE_CHIPS = [
@@ -81,4 +127,21 @@ export const CHANGE_CHIPS = [
 export const CHANGE_NOTE_JOINERS = {
   CHIPS: ', ',
   PARTS: '. ',
+} as const
+
+/** The usual motions of a character, in the owner's words; a motion not listed shows as written. */
+export const POSE_LABELS: Readonly<Record<string, string>> = {
+  idle: 'Quieto',
+  run: 'Corre',
+  jump: 'Salta',
+  fall: 'Cae',
+}
+
+/** The parts of the mini world, in the owner's words. */
+export const PART_LABELS = {
+  ground: 'Suelo',
+  platform: 'Plataforma',
+  spikes: 'Pinchos',
+  goal: 'Meta',
+  background: 'Fondo',
 } as const
