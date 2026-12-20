@@ -31,15 +31,26 @@ export const COIN_COUNTER = {
   ORIGIN_X: 1,
   FONT: '12px Geist, sans-serif',
   COLOR: COLORS.TEXT.INK,
+  /** A dark outline keeps the letters readable over stars and bright sky. */
+  STROKE: COLORS.SURFACE.BASE,
+  STROKE_WIDTH: 3,
+  /** Above the floating specks (`AMBIENT.DEPTH`), so none of them lands on its letters. */
+  DEPTH: 10,
   LABEL: 'Monedas',
 } as const
 
 /** Parallax layers of a theme (`sheet.json` `layers`). Layers stand on the floor line and scroll at their own `scroll` share. */
 export const PARALLAX = {
-  /** Share of the horizon haze laid over each depth, so far layers read lighter and farther; the nearest has none. */
-  HAZE_ALPHA: { far: 0.4, mid: 0.2, near: 0 },
+  /**
+   * Share of the horizon haze laid over each depth, so the middle silhouettes read lighter and farther. The far layer
+   * is the painted sky itself and covers the whole screen, so a haze there would only wash its colors out; the nearest
+   * has none either.
+   */
+  HAZE_ALPHA: { far: 0, mid: 0.2, near: 0 },
   /** Two edge columns count as the same seam when at least this share of their pixels match. */
   SEAMLESS_MIN_MATCH: 0.95,
+  /** The layer that holds the sky: it covers the screen once instead of repeating, so its moon never shows twice. */
+  BACKDROP_DEPTH: 'far',
   /** A layer that is not seamless repeats as its image followed by its mirror, so this many times as wide. */
   MIRRORED_WIDTH_FACTOR: 2,
   /** Texture key suffixes: `<theme key>:layer-<depth>` and `<layer key>:mirrored`. */

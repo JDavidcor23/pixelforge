@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { AMBIENT, COIN_COUNTER } from '@/constants/build-runtime'
 import { coinHud } from './coin-hud'
 
 describe('coinHud', () => {
@@ -13,5 +14,9 @@ describe('coinHud', () => {
     expect(hud.originX).toBe(1)
     expect(hud.x).toBeGreaterThan(320)
     expect(hud.x).toBeLessThanOrEqual(640)
+  })
+
+  it('is drawn above the floating specks, so none of them lands on its letters', () => {
+    expect(COIN_COUNTER.DEPTH).toBeGreaterThan(AMBIENT.DEPTH)
   })
 })

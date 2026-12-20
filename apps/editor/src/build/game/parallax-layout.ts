@@ -51,11 +51,25 @@ export interface ParallaxInputLayer {
   readonly seamless: boolean
 }
 
+/**
+ * The far layer holds the sky (and its moon), so it is drawn once, covering the screen at a whole-number scale, and
+ * never repeats: it slides at most `room` px (its extra width) over the whole level.
+ */
+export interface ParallaxBackdrop {
+  readonly scale: number
+  readonly room: number
+}
+
 export interface ParallaxPlacement {
   readonly depth: ThemeLayerDepth
   readonly scroll: number
-  /** The band, standing on the floor line and as wide as the screen (level coordinates). */
+  /**
+   * A repeating layer's band stands on the floor line and is as wide as the screen (level coordinates); the backdrop's
+   * band is the scaled image in screen coordinates.
+   */
   readonly band: LayoutRect
+  /** Set for the far layer only, which covers the screen once instead of repeating. */
+  readonly backdrop: ParallaxBackdrop | null
   /** True when the layer repeats as image then mirror image. */
   readonly mirrored: boolean
   /** The width of one repeat of the pattern: the image, or the image plus its mirror. */
@@ -69,20 +83,45 @@ export interface ParallaxPlacement {
 export interface ParallaxPlacementInput {
   readonly layers: readonly ParallaxInputLayer[]
   readonly screenWidth: number
+  readonly screenHeight: number
   readonly floorLine: number
 }
 
-/** Places each layer far to near, every one standing on the floor line, with more haze over the far ones. */
-export function layoutParallax({ layers, screenWidth, floorLine }: ParallaxPlacementInput): ParallaxPlacement[] {
+function placeBackdrop(layer: ParallaxInputLayer, screenWidth: number, screenHeight: number) {
+  const scale = Math.max(1, Math.ceil(screenWidth / layer.width))
+  const width = layer.width * scale
+  const height = layer.height * scale
+  return {
+    band: { x: 0, y: Math.max(0, screenHeight - height), width, height },
+    backdrop: { scale, room: width - screenWidth },
+    mirrored: false,
+    period: width,
+  }
+}
+
+function placeStrip(layer: ParallaxInputLayer, screenWidth: number, floorLine: number) {
+  return {
+    band: { x: 0, y: floorLine - layer.height, width: screenWidth, height: layer.height },
+    backdrop: null,
+    mirrored: !layer.seamless,
+    period: layer.seamless ? layer.width : layer.width * PARALLAX.MIRRORED_WIDTH_FACTOR,
+  }
+}
+
+/**
+ * Places each layer far to near with more haze over the far ones: the far layer covers the screen once (see
+ * `ParallaxBackdrop`), the others stand on the floor line and repeat sideways.
+ */
+export function layoutParallax({ layers, screenWidth, screenHeight, floorLine }: ParallaxPlacementInput): ParallaxPlacement[] {
   const order = (depth: ThemeLayerDepth) => THEME_LAYER_DEPTHS.indexOf(depth)
   return [...layers]
     .sort((a, b) => order(a.depth) - order(b.depth))
     .map((layer) => ({
       depth: layer.depth,
       scroll: layer.scroll,
-      band: { x: 0, y: floorLine - layer.height, width: screenWidth, height: layer.height },
-      mirrored: !layer.seamless,
-      period: layer.seamless ? layer.width : layer.width * PARALLAX.MIRRORED_WIDTH_FACTOR,
+      ...(layer.depth === PARALLAX.BACKDROP_DEPTH
+        ? placeBackdrop(layer, screenWidth, screenHeight)
+        : placeStrip(layer, screenWidth, floorLine)),
       hazeAlpha: PARALLAX.HAZE_ALPHA[layer.depth],
       sceneDepth: PARALLAX.DEPTH_BASE + order(layer.depth) * PARALLAX.DEPTH_STEP,
     }))

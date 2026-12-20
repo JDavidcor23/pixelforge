@@ -45,7 +45,7 @@ describe('isSeamless', () => {
 })
 
 describe('layoutParallax', () => {
-  const place = (layers: Parameters<typeof layoutParallax>[0]['layers']) => layoutParallax({ layers, screenWidth: 640, floorLine: 288 })
+  const place = (layers: Parameters<typeof layoutParallax>[0]['layers']) => layoutParallax({ layers, screenWidth: 640, screenHeight: 360, floorLine: 288 })
 
   it('orders layers far to near whatever order they come in', () => {
     const layers = [
@@ -57,14 +57,37 @@ describe('layoutParallax', () => {
     expect(place([...layers]).map((layer) => layer.depth)).toEqual(['far', 'mid', 'near'])
   })
 
-  it('stands each layer on the floor line, as wide as the screen, at its own height', () => {
-    const [far, mid] = place([
-      { depth: 'far', scroll: 0.1, width: 256, height: 160, seamless: true },
+  it('stands the middle and near layers on the floor line, as wide as the screen, at their own height', () => {
+    const [mid, near] = place([
       { depth: 'mid', scroll: 0.4, width: 256, height: 128, seamless: true },
+      { depth: 'near', scroll: 0.8, width: 256, height: 96, seamless: true },
     ])
 
-    expect(far.band).toEqual({ x: 0, y: 128, width: 640, height: 160 })
     expect(mid.band).toEqual({ x: 0, y: 160, width: 640, height: 128 })
+    expect(near.band).toEqual({ x: 0, y: 192, width: 640, height: 96 })
+    expect([mid.backdrop, near.backdrop]).toEqual([null, null])
+  })
+
+  it('covers the screen once with the far layer at a whole-number scale, so its moon never shows twice', () => {
+    const [far] = place([{ depth: 'far', scroll: 0.1, width: 320, height: 180, seamless: false }])
+
+    expect(far.backdrop).toEqual({ scale: 2, room: 0 })
+    expect(far.band).toEqual({ x: 0, y: 0, width: 640, height: 360 })
+    expect(far.mirrored).toBe(false)
+  })
+
+  it('lets a far layer wider than the screen drift only as far as its own width allows', () => {
+    const [far] = place([{ depth: 'far', scroll: 0.1, width: 400, height: 200, seamless: true }])
+
+    expect(far.backdrop).toEqual({ scale: 2, room: 160 })
+    expect(far.band).toEqual({ x: 0, y: 0, width: 800, height: 400 })
+  })
+
+  it('rests a short far layer on the bottom of the screen', () => {
+    const [far] = place([{ depth: 'far', scroll: 0.1, width: 640, height: 160, seamless: true }])
+
+    expect(far.backdrop).toEqual({ scale: 1, room: 0 })
+    expect(far.band).toEqual({ x: 0, y: 200, width: 640, height: 160 })
   })
 
   it('keeps the scroll factor the sheet names', () => {
@@ -76,22 +99,23 @@ describe('layoutParallax', () => {
     expect([far.scroll, near.scroll]).toEqual([0.1, 0.8])
   })
 
-  it('hazes the far layers more than the near ones, and the nearest not at all', () => {
+  it('hazes the middle layer so it reads farther, but never the far sky behind the screen nor the nearest layer', () => {
     const [far, mid, near] = place([
-      { depth: 'far', scroll: 0.1, width: 256, height: 160, seamless: true },
+      { depth: 'far', scroll: 0.1, width: 320, height: 180, seamless: true },
       { depth: 'mid', scroll: 0.4, width: 256, height: 128, seamless: true },
       { depth: 'near', scroll: 0.8, width: 256, height: 96, seamless: true },
     ])
 
-    expect(far.hazeAlpha).toBeGreaterThan(mid.hazeAlpha)
+    expect(far.backdrop).not.toBeNull()
+    expect(far.hazeAlpha).toBe(0)
     expect(mid.hazeAlpha).toBeGreaterThan(0)
     expect(near.hazeAlpha).toBe(0)
   })
 
   it('repeats a seamless layer as is and a layer that is not seamless as image then mirror', () => {
     const [seamless, other] = place([
-      { depth: 'far', scroll: 0.1, width: 256, height: 160, seamless: true },
-      { depth: 'mid', scroll: 0.4, width: 256, height: 128, seamless: false },
+      { depth: 'mid', scroll: 0.4, width: 256, height: 128, seamless: true },
+      { depth: 'near', scroll: 0.8, width: 256, height: 96, seamless: false },
     ])
 
     expect(seamless.mirrored).toBe(false)

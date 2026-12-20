@@ -223,6 +223,7 @@ export class LevelScene extends Phaser.Scene {
         themeKey: theme.key,
         layers: plan.layers,
         screenWidth: BUILD_GAME.WIDTH,
+        screenHeight: BUILD_GAME.HEIGHT,
         floorLine,
         hazeColor: lightenHex(skyColor, SKY.HORIZON_LIGHTEN),
       })
@@ -326,9 +327,15 @@ export class LevelScene extends Phaser.Scene {
     if (this.collector.total('coin') === 0) return
     const hud = coinHud(this.coinProgress(), BUILD_GAME.WIDTH)
     this.coinCounter = this.add
-      .text(hud.x, hud.y, hud.text, { font: COIN_COUNTER.FONT, color: COIN_COUNTER.COLOR })
+      .text(hud.x, hud.y, hud.text, {
+        font: COIN_COUNTER.FONT,
+        color: COIN_COUNTER.COLOR,
+        stroke: COIN_COUNTER.STROKE,
+        strokeThickness: COIN_COUNTER.STROKE_WIDTH,
+      })
       .setOrigin(hud.originX, 0)
       .setScrollFactor(0)
+      .setDepth(COIN_COUNTER.DEPTH)
   }
 
   private drawCoin(entity: LevelEntity): Phaser.GameObjects.Sprite | Phaser.GameObjects.Arc {

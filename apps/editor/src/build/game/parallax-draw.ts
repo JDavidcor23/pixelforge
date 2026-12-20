@@ -2,7 +2,14 @@ import type Phaser from 'phaser'
 
 import { PARALLAX } from '@/constants/build-runtime'
 import { toColor } from './phaser-color'
-import { isSeamless, layoutParallax, mirroredLayerKey, themeLayerKey, type ParallaxInputLayer } from './parallax-layout'
+import {
+  isSeamless,
+  layoutParallax,
+  mirroredLayerKey,
+  themeLayerKey,
+  type ParallaxInputLayer,
+  type ParallaxPlacement,
+} from './parallax-layout'
 import type { ThemeLayer } from '../types/studio-assets.types'
 
 export interface ParallaxLayers {
@@ -14,6 +21,7 @@ export interface ParallaxDrawing {
   themeKey: string
   layers: readonly ThemeLayer[]
   screenWidth: number
+  screenHeight: number
   floorLine: number
   /** The haze laid over the far layers, normally the sky's horizon color. */
   hazeColor: string
@@ -47,6 +55,35 @@ function ensureMirrored(textures: Phaser.Textures.TextureManager, key: string, w
   return mirrored
 }
 
+type SlideLayer = (scrollX: number) => void
+
+/** The far layer: one image pinned to the screen, sliding at most its extra width over the whole level. */
+function drawBackdrop(scene: Phaser.Scene, key: string, placement: ParallaxPlacement): SlideLayer {
+  const { band, backdrop, scroll } = placement
+  const room = backdrop?.room ?? 0
+  const image = scene.add
+    .image(band.x, band.y, key)
+    .setOrigin(0, 0)
+    .setScale(backdrop?.scale ?? 1)
+    .setScrollFactor(0, 0)
+    .setDepth(placement.sceneDepth)
+  return (scrollX) => image.setX(band.x - Math.min(room, scrollX * scroll))
+}
+
+/** A layer that repeats sideways along the floor line, at its own share of the camera's scroll. */
+function drawStrip(scene: Phaser.Scene, key: string, placement: ParallaxPlacement): SlideLayer {
+  const { textures } = scene
+  const { width, height } = textures.getFrame(key)
+  const textureKey = placement.mirrored ? ensureMirrored(textures, key, width, height) : key
+  const { band, scroll } = placement
+  const sprite = scene.add
+    .tileSprite(band.x, band.y, band.width, band.height, textureKey)
+    .setOrigin(0, 0)
+    .setScrollFactor(0, 1)
+    .setDepth(placement.sceneDepth)
+  return (scrollX) => sprite.setTilePosition(scrollX * scroll, 0)
+}
+
 /** Draws the theme's layers far to near, with a haze between them; the decisions come from `layoutParallax`. */
 export function drawParallaxLayers(scene: Phaser.Scene, drawing: ParallaxDrawing): ParallaxLayers {
   const { textures } = scene
@@ -56,28 +93,29 @@ export function drawParallaxLayers(scene: Phaser.Scene, drawing: ParallaxDrawing
     const seamless = isSeamless(readColumn(textures, key, 0, height), readColumn(textures, key, width - 1, height))
     return { depth: layer.depth, scroll: layer.scroll, width, height, seamless }
   })
-  const sprites = layoutParallax({ layers: inputs, screenWidth: drawing.screenWidth, floorLine: drawing.floorLine }).map((placement) => {
+  const placements = layoutParallax({
+    layers: inputs,
+    screenWidth: drawing.screenWidth,
+    screenHeight: drawing.screenHeight,
+    floorLine: drawing.floorLine,
+  })
+  const slides = placements.map((placement) => {
     const key = themeLayerKey(drawing.themeKey, placement.depth)
-    const { width, height } = textures.getFrame(key)
-    const textureKey = placement.mirrored ? ensureMirrored(textures, key, width, height) : key
-    const { band } = placement
-    const sprite = scene.add
-      .tileSprite(band.x, band.y, band.width, band.height, textureKey)
-      .setOrigin(0, 0)
-      .setScrollFactor(0, 1)
-      .setDepth(placement.sceneDepth)
+    const slide = placement.backdrop ? drawBackdrop(scene, key, placement) : drawStrip(scene, key, placement)
     if (placement.hazeAlpha > 0) {
+      const { band } = placement
+      const pinned = placement.backdrop !== null
       scene.add
         .rectangle(band.x, band.y, band.width, band.height, toColor(drawing.hazeColor), placement.hazeAlpha)
         .setOrigin(0, 0)
-        .setScrollFactor(0, 1)
+        .setScrollFactor(0, pinned ? 0 : 1)
         .setDepth(placement.sceneDepth + 1)
     }
-    return { sprite, scroll: placement.scroll }
+    return slide
   })
   return {
     update(scrollX) {
-      sprites.forEach(({ sprite, scroll }) => sprite.setTilePosition(scrollX * scroll, 0))
+      slides.forEach((slide) => slide(scrollX))
     },
   }
 }
