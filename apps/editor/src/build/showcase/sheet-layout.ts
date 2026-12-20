@@ -1,5 +1,6 @@
 import { frameRect } from '@/build/sprites/sheet-frames'
 import { SHEET_VIEW } from '@/constants/build-screen'
+import { THEME_FRAME_LABELS } from '@/constants/showcase-copy'
 import { integerScale } from './sheet-player'
 import type { PieceEnvelope, SheetSpec } from '@/build/types/studio-assets.types'
 
@@ -71,7 +72,7 @@ export function galleryCells(envelope: PieceEnvelope, sheet: SheetSpec): Gallery
   if (envelope.kind === 'theme' && 'frames' in sheet) {
     return Object.entries(sheet.frames).map(([name, rect]) => ({
       key: name,
-      label: name,
+      label: THEME_FRAME_LABELS[name] ?? name,
       rect: { x: rect.cell * sheet.frame.w + rect.x, y: rect.y, w: rect.w, h: rect.h },
     }))
   }

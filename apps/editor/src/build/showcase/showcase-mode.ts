@@ -1,6 +1,5 @@
 import { SHOWCASE_GAME_COMMANDS, SHOWCASE_MODES } from '@/constants/build-screen'
 import type { GameCommand } from '@/build/types'
-import type { PieceId } from '@/build/types/studio-assets.types'
 import type { ShowcaseEffect, ShowcaseModeName, ShowcaseModeState, ShowcaseTransition } from './showcase.types'
 
 export const INITIAL_SHOWCASE_MODE: ShowcaseModeState = {
@@ -39,18 +38,16 @@ export function openShowcase(state: ShowcaseModeState): ShowcaseTransition {
   return moveTo(state, viewState(state, { showcaseMode: SHOWCASE_MODES.SHOWCASE, pending: [] }))
 }
 
-/** The owner picked "Juego": the game resumes and the showcase never opens on its own again this session. */
+/** The owner picked "Juego": the game resumes. A proposal still opens the showcase (the studio only proposes in reply to him). */
 export function chooseGame(state: ShowcaseModeState): ShowcaseTransition {
   return moveTo(state, viewState(state, { showcaseMode: SHOWCASE_MODES.GAME, manualGameChoice: true }))
 }
 
 /**
- * The studio proposed a piece. With the showcase open there is nothing to say; with the game up and no choice of
- * his own the showcase opens; otherwise the toggle's badge counts the piece (once).
+ * The studio proposed a piece: the showcase opens when the game is up, even after the owner picked "Juego". With
+ * the showcase already open the panel itself moves to the new piece (`showcase-arrivals.ts`).
  */
-export function proposeToShowcase(state: ShowcaseModeState, piece: PieceId): ShowcaseTransition {
+export function proposeToShowcase(state: ShowcaseModeState): ShowcaseTransition {
   if (state.showcaseMode === SHOWCASE_MODES.SHOWCASE) return { state, effects: [] }
-  if (!state.manualGameChoice) return openShowcase(state)
-  if (state.pending.includes(piece)) return { state, effects: [] }
-  return { state: viewState(state, { pending: [...state.pending, piece] }), effects: [] }
+  return openShowcase(state)
 }

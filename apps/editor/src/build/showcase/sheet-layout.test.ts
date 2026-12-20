@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { validCharacterSheet, validItemsSheet, validPiece, validThemeSheet } from '@/build/assets/fixtures'
+import { THEME_FRAME_LABELS } from '@/constants/showcase-copy'
 import { galleryCells, sheetFacts, stageLayout, themeBackground } from './sheet-layout'
 
 describe('stageLayout', () => {
@@ -74,5 +75,20 @@ describe('sheetFacts', () => {
 
   it('has nothing to say for items', () => {
     expect(sheetFacts(validPiece('items'))).toEqual({ role: null, traits: [], backstory: null })
+  })
+})
+
+describe('galleryCells theme labels', () => {
+  it('names each theme rectangle in Spanish and keeps the raw name of an unknown one', () => {
+    const sheet = validThemeSheet()
+    const labels = galleryCells(validPiece('theme'), sheet).map((cell) => cell.label)
+    const names = Object.keys(sheet.frames)
+
+    expect(labels).toHaveLength(names.length)
+    names.forEach((name, index) => expect(labels[index]).toBe(THEME_FRAME_LABELS[name] ?? name))
+    expect(labels).toContain('Bloque')
+
+    const extra = { ...sheet, frames: { ...sheet.frames, lava: sheet.frames.solid } }
+    expect(galleryCells(validPiece('theme'), extra).map((cell) => cell.label)).toContain('lava')
   })
 })

@@ -8,12 +8,21 @@ import { studioBridgeService } from '@/services/studio-bridge.service'
 
 /** Which piece and which version are on screen, what they loaded, and the one approval controller of the panel. */
 export function useShowcasePanel() {
-  const { view, pieces, refresh } = useShowcase()
+  const { view, pieces, refresh, focus, dismissHeld } = useShowcase()
   const ordered = orderPieces(pieces)
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [chosen, setChosen] = useState<{ piece: string; version: number } | null>(null)
   const [isStaleNotice, setIsStaleNotice] = useState(false)
+
+  // A piece the studio just proposed takes the panel: its tab and its newest version (adjusted while rendering).
+  const [appliedFocus, setAppliedFocus] = useState<number | null>(null)
+  if (focus !== null && focus.nonce !== appliedFocus) {
+    setAppliedFocus(focus.nonce)
+    setSelectedId(focus.piece)
+    setChosen({ piece: focus.piece, version: focus.version })
+    setIsStaleNotice(false)
+  }
 
   const piece = ordered.find((entry) => entry.piece === selectedId) ?? ordered[0] ?? null
   const chosenVersion = chosen !== null && chosen.piece === piece?.piece ? chosen.version : null
@@ -41,6 +50,7 @@ export function useShowcasePanel() {
   const selectPiece = (next: string) => {
     setSelectedId(next)
     setIsStaleNotice(false)
+    dismissHeld(next)
   }
   const selectVersion = (next: number) => {
     if (piece === null) return

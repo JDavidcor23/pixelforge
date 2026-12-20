@@ -119,11 +119,11 @@ describe('chatReducer: showcase pieces', () => {
     expect(loaded([msg('a', 1)]).pieces).toEqual([])
   })
 
-  it('a showcase event sets the pending badge and does not open when the owner picked the game', () => {
+  it('a proposed piece opens the showcase even after the owner picked the game, since the studio only proposes when he asks', () => {
     let state = chatReducer(withPieces([]), { type: 'showcase-choose-game' })
     state = chatReducer(state, { type: 'pipeline-event', event: showcaseEvent() })
 
-    expect(state).toMatchObject({ showcaseMode: 'game', manualGameChoice: true, pending: ['character/hero'] })
+    expect(state).toMatchObject({ showcaseMode: 'showcase', pending: [] })
     expect(state.pieces).toHaveLength(1)
     expect(state.pieces[0]).toMatchObject({ piece: 'character/hero', title: 'Nico', latestVersion: 2, approvedVersion: null })
   })

@@ -58,7 +58,7 @@ function applyPipelineEvent(state: StudioState, event: StudioPipelineEvent): Stu
   const pieces = applyShowcasePiece(state.pieces, event.reason, event.piece)
   // A hand edit is the owner's own doing: it updates the piece but never opens or badges the panel.
   if (event.reason === 'edited') return { ...state, pieces }
-  return withView({ ...state, pieces }, proposeToShowcase(state, event.piece.piece).state)
+  return withView({ ...state, pieces }, proposeToShowcase(state).state)
 }
 
 export function chatReducer(state: StudioState, action: StudioAction): StudioState {

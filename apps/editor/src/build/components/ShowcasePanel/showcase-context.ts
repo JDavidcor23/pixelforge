@@ -1,5 +1,6 @@
 import { createContext } from 'react'
 
+import type { ArrivalFocus } from '@/build/showcase/showcase-arrivals'
 import type { ShowcaseModeName } from '@/build/showcase/showcase.types'
 import type { ChatView, PieceSummary } from '@/types/studio-chat.types'
 
@@ -13,6 +14,12 @@ export interface ShowcaseContextValue {
   pendingCount: number
   /** True once the panel was opened: only then is its code loaded, and it stays mounted from then on. */
   hasOpened: boolean
+  /** The piece the studio just proposed (or the owner just edited): the panel selects it. */
+  focus: ArrivalFocus | null
+  /** The change form tells whether it holds a note, so a new piece does not pull the panel from under it. */
+  reportNoteDraft: (hasDraft: boolean) => void
+  /** The owner opened a piece the badge was counting. */
+  dismissHeld: (piece: string) => void
   open: () => void
   chooseGame: () => void
   refresh: () => Promise<void>

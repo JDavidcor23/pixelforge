@@ -36,25 +36,23 @@ describe('showcase mode transitions', () => {
   })
 
   it('opens by itself on a proposal when the owner has not picked the game', () => {
-    const { state, effects } = proposeToShowcase(INITIAL_SHOWCASE_MODE, HERO)
+    const { state, effects } = proposeToShowcase(INITIAL_SHOWCASE_MODE)
 
     expect(state).toEqual({ showcaseMode: 'showcase', manualGameChoice: false, pending: [] })
     expect(effects).toEqual([{ type: 'pause-game' }])
   })
 
-  it('only counts a badge when the owner picked the game himself, once per piece', () => {
+  it('opens on a proposal even after the owner picked the game: the studio only proposes in reply to him', () => {
     const chosen = chooseGame(INITIAL_SHOWCASE_MODE).state
-    let next = proposeToShowcase(chosen, HERO)
-    next = proposeToShowcase(next.state, HERO)
-    next = proposeToShowcase(next.state, SONG)
+    const { state, effects } = proposeToShowcase(chosen)
 
-    expect(next.state).toMatchObject({ showcaseMode: 'game', pending: [HERO, SONG] })
-    expect(next.effects).toEqual([])
+    expect(state).toMatchObject({ showcaseMode: 'showcase', manualGameChoice: true, pending: [] })
+    expect(effects).toEqual([{ type: 'pause-game' }])
   })
 
   it('does not badge or pause on a proposal while the showcase is already open', () => {
     const open = openShowcase(INITIAL_SHOWCASE_MODE).state
-    const next = proposeToShowcase(open, HERO)
+    const next = proposeToShowcase(open)
 
     expect(next.state).toBe(open)
     expect(next.effects).toEqual([])

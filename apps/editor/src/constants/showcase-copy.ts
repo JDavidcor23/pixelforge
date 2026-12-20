@@ -56,6 +56,15 @@ export const SHOWCASE_COPY = {
   EVENT_EDITED: 'Editaste {title} a mano (v{n})',
 } as const
 
+/** What the theme sheet viewer calls each rectangle; a name not listed here shows as written. */
+export const THEME_FRAME_LABELS: Readonly<Record<string, string>> = {
+  solid: 'Bloque',
+  thin: 'Viga',
+  spikes: 'Pinchos',
+  goal: 'Meta',
+  bg: 'Fondo',
+}
+
 /** Quick ideas under "Quiero cambios". Their labels are joined into the note the studio reads. */
 export const CHANGE_CHIPS = [
   { id: 'colors', label: 'Otros colores' },

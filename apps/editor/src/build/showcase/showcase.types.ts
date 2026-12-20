@@ -17,9 +17,9 @@ export type ChangeChipId = (typeof CHANGE_CHIPS)[number]['id']
 /** The slice of the chat state that decides which view is up and what the badge says. */
 export interface ShowcaseModeState {
   showcaseMode: ShowcaseModeName
-  /** True once the owner picked the game himself this session: the showcase then never opens on its own. */
+  /** True once the owner picked the game himself this session (kept for the record; a proposal opens the showcase anyway). */
   manualGameChoice: boolean
-  /** Pieces proposed while the game was up; the toggle's badge counts them. */
+  /** Pieces the toggle's badge counts. */
   pending: PieceId[]
 }
 
