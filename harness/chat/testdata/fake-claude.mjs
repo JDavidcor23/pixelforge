@@ -43,6 +43,12 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       out({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't2', is_error: marker[1] === 'ERR', content: `{"ok":true}\n${line}\n` }] } })
     }
   }
+  // `NOTE` makes the studio think aloud before a tool call, the way the real CLI does mid-turn.
+  if (text.includes('NOTE')) {
+    out({ type: 'assistant', message: { content: [{ type: 'text', text: 'The check only fails because the sheet is missing.' }] } })
+    out({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't4', name: 'Bash', input: { command: 'pf check' } }] } })
+    out({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't4', content: '{"ok":true}' }] } })
+  }
   // `QUOTE character/hero 1` makes a successful `pf quote` tool result: the marker that asks the bridge to price a draft.
   const quote = /QUOTE (\S+) (\d+)/.exec(text)
   if (quote) {

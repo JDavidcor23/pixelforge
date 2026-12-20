@@ -106,7 +106,7 @@ export function createSpend(deps) {
   function stopped(job, reason, message) {
     ledger.saveJob(job.requestHash, { ...job, status: 'stopped', reason })
     deps.broadcast({ type: 'spend-result', piece: job.piece, version: job.version, ok: false, error: message })
-    deps.addMessage(ROLES.EVENT, `Drawing of ${job.piece} v${job.version} stopped: ${reason}.`, { piece: job.piece, version: job.version, action: 'approve_spend' })
+    deps.addMessage(ROLES.EVENT, `Drawing of ${job.piece} v${job.version} stopped: ${reason}.`, { piece: job.piece, version: job.version, action: 'approve_spend', outcome: 'stopped' })
     deps.enqueueTurn(`Studio event: drawing of ${job.piece} v${job.version} stopped: ${reason}.`)
   }
 
@@ -178,7 +178,7 @@ export function createSpend(deps) {
       deps.broadcast({ type: 'piece-status', piece, version: saved.version, status, approvedVersion: summary.approvedVersion, stale: summaries.filter((entry) => entry.stale).map((entry) => entry.piece) })
     }
     deps.broadcast({ type: 'spend-result', piece, version: job.version, ok: true, newVersion: saved.version })
-    deps.addMessage(ROLES.EVENT, `Drawing of ${piece} finished as v${saved.version}.`, { piece, version: saved.version, action: 'approve_spend' })
+    deps.addMessage(ROLES.EVENT, `Drawing of ${piece} finished as v${saved.version}.`, { piece, version: saved.version, action: 'approve_spend', outcome: 'drawn' })
     deps.enqueueTurn(`Studio event: drawing of ${piece} finished as v${saved.version}, waiting for the owner.`)
   }
 

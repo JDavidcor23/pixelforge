@@ -171,3 +171,60 @@ export function quantize(images, maxColors) {
 function weight(box) {
   return box.colors.reduce((sum, [, count]) => sum + count, 0)
 }
+
+/** Two neighboring sky pixels differ by less than this (RGB distance); a sky-to-silhouette edge differs by more. */
+const SKY_STEP = 40
+/** A layer whose top row is mostly transparent already came back without a sky. */
+const TRANSPARENT_TOP_SHARE = 0.5
+
+const rgbDistance = (data, a, b) => Math.hypot(data[a] - data[b], data[a + 1] - data[b + 1], data[a + 2] - data[b + 2])
+
+/** Every opaque pixel reachable from `seeds` through 4-neighbors that `canStep(from, to)` allows (pixel indexes). */
+function floodFrom(image, seeds, canStep) {
+  const { width, height, data } = image
+  const seen = new Uint8Array(width * height)
+  const queue = []
+  for (const pixel of seeds) {
+    if (seen[pixel] || data[pixel * CHANNELS + ALPHA] === 0) continue
+    seen[pixel] = 1
+    queue.push(pixel)
+  }
+  for (let head = 0; head < queue.length; head += 1) {
+    const pixel = queue[head]
+    const x = pixel % width
+    const y = Math.floor(pixel / width)
+    const near = [x > 0 ? pixel - 1 : -1, x < width - 1 ? pixel + 1 : -1, y > 0 ? pixel - width : -1, y < height - 1 ? pixel + width : -1]
+    for (const next of near) {
+      if (next < 0 || seen[next] || data[next * CHANNELS + ALPHA] === 0) continue
+      if (!canStep(pixel, next)) continue
+      seen[next] = 1
+      queue.push(next)
+    }
+  }
+  return seen
+}
+
+/**
+ * A copy of a background layer with its painted sky cleared, so the layers behind it show through. The sky is
+ * every pixel reachable from the top edge through small color steps; then any island that no longer stands on the
+ * bottom edge (a second moon, a cloud) is cleared too. A layer that came back transparent at the top is kept as it is.
+ */
+export function clearSky(image) {
+  const { width, height } = image
+  const data = new Uint8Array(image.data)
+  const out = { width, height, data }
+  const top = Array.from({ length: width }, (_, x) => x)
+  const clearAtTop = top.filter((x) => data[x * CHANNELS + ALPHA] < HALF).length
+  if (clearAtTop >= width * TRANSPARENT_TOP_SHARE) return out
+
+  const sky = floodFrom(out, top, (from, to) => rgbDistance(data, from * CHANNELS, to * CHANNELS) < SKY_STEP)
+  sky.forEach((isSky, pixel) => {
+    if (isSky) data[pixel * CHANNELS + ALPHA] = 0
+  })
+  const bottom = Array.from({ length: width }, (_, x) => (height - 1) * width + x)
+  const standing = floodFrom(out, bottom, () => true)
+  standing.forEach((stands, pixel) => {
+    if (!stands) data[pixel * CHANNELS + ALPHA] = 0
+  })
+  return out
+}

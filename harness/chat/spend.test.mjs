@@ -172,6 +172,7 @@ describe('the spend controller', () => {
       assert.equal(eventsOf(seen, 'piece-status')[0].version, 2)
       assert.deepEqual(seen.turns, ['Studio event: drawing of character/hero finished as v2, waiting for the owner.'])
       assert.ok(seen.messages.some(([, , meta]) => meta?.action === 'approve_spend' && meta.piece === PIECE))
+      assert.ok(seen.messages.some(([, , meta]) => meta?.outcome === 'drawn' && meta.version === 2), 'the finished line says it was drawn, not approved')
     })
 
     it('draws the animations from the base frame it just drew', async () => {
@@ -292,6 +293,7 @@ describe('the spend controller', () => {
       assert.deepEqual(eventsOf(seen, 'spend-result').map((event) => [event.ok, event.newVersion]), [[false, undefined]])
       assert.match(eventsOf(seen, 'spend-result')[0].error, /saldo/)
       assert.deepEqual(seen.turns, ['Studio event: drawing of character/hero v1 stopped: no_balance.'])
+      assert.ok(seen.messages.some(([, , meta]) => meta?.outcome === 'stopped' && meta.version === 1), 'the stopped line says it stopped')
       assert.deepEqual(spend.snapshot().spentUsd, HERO_USD, 'only the base frame was charged: the refused step is refunded')
       assert.equal(existsSync(versionDir(run, 'character', 'hero', 2)), false)
 

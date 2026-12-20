@@ -118,6 +118,8 @@ export function createBridge(config, deps = {}) {
   let sessionId = existsSync(sessionFile) ? JSON.parse(readFileSync(sessionFile, 'utf8')).id ?? null : null
   let busy = false
   let refusedThisTurn = false
+  /** The studio's text of the current turn, shown at turn-end unless a tool call comes after it. */
+  let heldText = []
   let child = null
   /** Studio turns the owner's panel asked for while the studio was busy; they run one by one after each `turn-end`. */
   const queuedTurns = []
@@ -156,9 +158,11 @@ export function createBridge(config, deps = {}) {
         writeFileSync(sessionFile, JSON.stringify({ id: sessionId }))
         break
       case 'text':
-        addMessage(ROLES.STUDIO, chatEvent.text)
+        // Held until we know it is the turn's answer: text followed by a tool call is the studio thinking aloud.
+        heldText.push(chatEvent.text)
         break
       case 'activity':
+        heldText = []
         broadcast({ type: 'activity', kind: chatEvent.activity })
         break
       case 'published':
@@ -170,6 +174,8 @@ export function createBridge(config, deps = {}) {
         addMessage(ROLES.REFUSAL, chatEvent.reason)
         break
       case 'turn-end':
+        for (const text of heldText) addMessage(ROLES.STUDIO, text)
+        heldText = []
         if (chatEvent.error && !refusedThisTurn) addMessage(ROLES.ERROR, chatEvent.error)
         refusedThisTurn = false
         setBusy(false)
@@ -209,6 +215,7 @@ export function createBridge(config, deps = {}) {
       if (busy) {
         addMessage(ROLES.ERROR, `The studio stopped (exit ${code}). Send your message again; details in ${stderrLog}`)
         refusedThisTurn = false
+        heldText = []
         setBusy(false)
         drainTurns()
       }

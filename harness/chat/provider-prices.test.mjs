@@ -38,9 +38,29 @@ describe('provider price table', () => {
     for (const entry of quote.steps) assert.match(entry.label, /[A-Za-zÁ-ú]/)
   })
 
-  it('words a step for the owner without the prompt', () => {
-    assert.equal(stepLabel(step({ op: 'animate', size: [48, 48], frames: 8, action: 'run' })), 'Animación "run" (8 cuadros)')
-    assert.equal(stepLabel(step({ op: 'background-layer', size: [256, 128], layer: 'mid' })), 'Fondo medio 256x128')
-    assert.equal(stepLabel(step({ op: 'hero-base', prompt: 'secret words' })).includes('secret'), false)
+  it('words a step for the owner without the prompt, sizes or English motion names', () => {
+    assert.equal(stepLabel(step({ op: 'animate', size: [48, 48], frames: 8, action: 'run' })), 'Animación: corre (8 cuadros)')
+    assert.equal(stepLabel(step({ op: 'background-layer', size: [256, 128], layer: 'mid' })), 'Fondo medio')
+    assert.equal(stepLabel(step({ op: 'hero-base', prompt: 'secret words' })), 'Personaje')
+  })
+
+  it('names each part of a world by what it is in the level', () => {
+    const tile = { prompt: 'x', size: [32, 32] }
+    const request = {
+      piece: 'theme/tejados',
+      steps: [
+        { op: 'tileset', ...tile },
+        { op: 'tile', ...tile },
+        { op: 'tile', ...tile },
+        { op: 'object', prompt: 'x', size: [32, 48] },
+        { op: 'background-layer', prompt: 'x', size: [320, 180], layer: 'far' },
+        { op: 'background-layer', prompt: 'x', size: [320, 160], layer: 'mid' },
+        { op: 'background-layer', prompt: 'x', size: [320, 128], layer: 'near' },
+      ],
+    }
+    assert.deepEqual(
+      quoteDrawRequest(request).steps.map((entry) => entry.label),
+      ['Suelo', 'Plataforma fina', 'Pinchos', 'Meta', 'Fondo lejano', 'Fondo medio', 'Fondo cercano'],
+    )
   })
 })

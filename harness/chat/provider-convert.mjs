@@ -9,12 +9,14 @@ import { ART_LIMITS, FORMAT_VERSION, PIECE_FILE, THEME_FRAME_NAMES, THEME_LAYER_
 import { PROVIDER_PROFILE } from '../../scripts/pf/art/provider-profile.ts'
 import { decodePng, encodePng } from '../../scripts/pf/lib/png.ts'
 import { itemAnimationNames, itemGroups, themeSlots } from '../../scripts/pf/lib/draw-plan.ts'
-import { alphaBounds, blankImage, crop, fitInside, paste, quantize, resizeNearest, snapAlpha } from './provider-pixels.mjs'
+import { alphaBounds, blankImage, clearSky, crop, fitInside, paste, quantize, resizeNearest, snapAlpha } from './provider-pixels.mjs'
 
 const LAYER_FALLBACK_COLORS = 64
 const MS_PER_SECOND = 1000
 const FPS = { idle: 6, run: 12, jump: 8, fall: 8, default: 10 }
 const ONE_SHOT = ['jump', 'fall']
+/** The one background layer that is the sky itself. */
+const SKY_LAYER = 'far'
 const LAYER_SCROLL = { far: 0.2, mid: 0.4, near: 0.7 }
 const MIN_SOLID_SHARE = 0.5
 const OPAQUE = 255
@@ -208,7 +210,12 @@ function convertTheme(request, results) {
     spikes: fillRect(first(spikesStep, 'los pinchos'), THEME_TILE_SIZES.spikes, 'los pinchos'),
     goal: fillRect(first(slots.goal, 'la meta'), THEME_TILE_SIZES.goal, 'la meta'),
   }
-  const layers = THEME_LAYER_DEPTHS.flatMap((depth) => (slots.layers[depth] === undefined ? [] : [{ depth, image: first(slots.layers[depth], `el fondo "${depth}"`) }]))
+  // Only the far layer keeps a sky: the provider paints one behind the others too, and it would hide every layer behind.
+  const layerImage = (depth) => {
+    const image = first(slots.layers[depth], `el fondo "${depth}"`)
+    return depth === SKY_LAYER ? image : clearSky(image)
+  }
+  const layers = THEME_LAYER_DEPTHS.flatMap((depth) => (slots.layers[depth] === undefined ? [] : [{ depth, image: layerImage(depth) }]))
   if (layers.length === 0) fail('El tema no tiene ningún fondo dibujado.')
   rects.bg = resizeNearest(layers[0].image, THEME_SHEET.CELL, THEME_SHEET.CELL)
 

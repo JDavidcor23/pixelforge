@@ -13,8 +13,11 @@ const ANIMATE_MIN_GENERATIONS = 2
 const USD_DECIMALS = 10_000
 
 const LAYER_WORDS = { far: 'lejano', mid: 'medio', near: 'cercano' }
-
-const side = ([width, height]) => `${width}x${height}`
+/** The pose names the panel shows (Quieto, Corre, Salta, Cae), in lower case. */
+const MOTION_WORDS = { idle: 'quieto', run: 'corre', jump: 'salta', fall: 'cae' }
+/** A world's `tile` steps in order: the thin platform, then the spikes (`themeSlots` in `scripts/pf/lib/draw-plan.ts`). */
+const THEME_TILE_WORDS = ['Plataforma fina', 'Pinchos']
+const THEME_PREFIX = 'theme/'
 
 /** How many generations one step costs. */
 export function generationsFor(step) {
@@ -28,29 +31,38 @@ export function generationsFor(step) {
 
 export const usdFor = (generations) => Math.round(generations * USD_PER_GENERATION * USD_DECIMALS) / USD_DECIMALS
 
-/** What the owner reads for a step: Spanish, no prompt. */
-export function stepLabel(step) {
+/**
+ * What the owner reads for a step: plain Spanish, no prompt and no sizes. In a world, `tileIndex` (the step's place
+ * among the `tile` steps) and `isTheme` name each part by what it is in the level.
+ */
+export function stepLabel(step, { tileIndex = 0, isTheme = false } = {}) {
   switch (step.op) {
     case 'hero-base':
-      return `Personaje base ${side(step.size)}`
+      return 'Personaje'
     case 'animate':
-      return `Animación "${step.action}" (${step.frames} cuadros)`
+      return `Animación: ${MOTION_WORDS[step.action] ?? step.action} (${step.frames} cuadros)`
     case 'tileset':
-      return `Plataformas ${side(step.size)}`
+      return 'Suelo'
     case 'tile':
-      return `Pieza de nivel ${side(step.size)}`
+      return isTheme ? (THEME_TILE_WORDS[tileIndex] ?? 'Pieza del nivel') : 'Pieza del nivel'
     case 'background-layer':
-      return `Fondo ${LAYER_WORDS[step.layer]} ${side(step.size)}`
+      return `Fondo ${LAYER_WORDS[step.layer]}`
     case 'object':
-      return `Objeto ${side(step.size)}`
+      return isTheme ? 'Meta' : 'Objeto'
     default:
-      return `Objeto animado "${step.action}" (${step.frames} cuadros)`
+      return `Objeto que se mueve (${step.frames} cuadros)`
   }
 }
 
 /** `{ usd, generations, steps: [{ label, usd }] }` for a parsed draw request. */
 export function quoteDrawRequest(request) {
-  const steps = request.steps.map((step) => ({ label: stepLabel(step), generations: generationsFor(step) }))
+  const isTheme = String(request.piece ?? '').startsWith(THEME_PREFIX)
+  let tileIndex = 0
+  const steps = request.steps.map((step) => {
+    const label = stepLabel(step, { tileIndex, isTheme })
+    if (step.op === 'tile') tileIndex += 1
+    return { label, generations: generationsFor(step) }
+  })
   const generations = steps.reduce((sum, step) => sum + step.generations, 0)
   return {
     usd: usdFor(generations),

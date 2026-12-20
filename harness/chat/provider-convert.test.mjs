@@ -199,6 +199,35 @@ describe('provider art converted to a theme', () => {
     assert.deepEqual(verdict.errors, [])
   })
 
+  it('clears the painted sky of the middle and near layers so the layers behind show through; the far sky stays', () => {
+    // A layer the provider painted with its own sky: a light gradient on top, a second moon in it, a dark city below.
+    const W = 64
+    const H = 32
+    const painted = { width: W, height: H, data: new Uint8Array(W * H * 4) }
+    for (let y = 0; y < H; y += 1) {
+      for (let x = 0; x < W; x += 1) {
+        const at = (y * W + x) * 4
+        const isCity = y >= 20 || (x >= 20 && x < 28 && y >= 10)
+        const isMoon = x >= 50 && x < 54 && y >= 4 && y < 8
+        const rgb = isCity ? [20, 24, 50] : isMoon ? [250, 250, 240] : [150 + y, 180 + y, 220]
+        painted.data.set([...rgb, 255], at)
+      }
+    }
+    const withSky = results.map((result, index) => (index >= 4 ? { images: [encodePng(painted)] } : result))
+    const layered = convertDrawing({ kind: 'theme', request, results: withSky })
+    const alphaAt = (file, x, y) => {
+      const image = decodePng(layered.files[file])
+      return image.data[(y * image.width + x) * 4 + 3]
+    }
+    for (const file of ['layer-mid.png', 'layer-near.png']) {
+      assert.equal(alphaAt(file, 0, 0), 0, `${file}: the sky is cleared`)
+      assert.equal(alphaAt(file, 51, 5), 0, `${file}: a moon floating in the cleared sky goes too`)
+      assert.equal(alphaAt(file, 22, 12), 255, `${file}: the tower that rises from the city stays`)
+      assert.equal(alphaAt(file, 5, 25), 255, `${file}: the city stays`)
+    }
+    assert.equal(alphaAt('layer-far.png', 0, 0), 255, 'the far layer keeps its sky')
+  })
+
   it('says which tile it could not use when the tileset has no solid tile', () => {
     const empty = { tiles: [tile('none', encodePng({ width: 32, height: 32, data: new Uint8Array(32 * 32 * 4) }))] }
     assert.throws(

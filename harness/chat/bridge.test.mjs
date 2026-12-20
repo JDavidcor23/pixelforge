@@ -81,6 +81,23 @@ describe('studio chat bridge', () => {
     await bridge.close()
   })
 
+  it('shows only what the studio says at the end of its turn, never its notes between tool calls', async () => {
+    const port = 5296
+    const bridge = await setup(port)
+
+    try {
+      await post(port, 'NOTE y sigue')
+      const state = await waitIdle(port)
+      const asked = state.messages.findIndex((m) => m.role === 'owner' && m.text === 'NOTE y sigue')
+      assert.deepEqual(
+        state.messages.slice(asked + 1).filter((m) => m.role === 'studio').map((m) => m.text),
+        ['echo: NOTE y sigue'],
+      )
+    } finally {
+      await bridge.close()
+    }
+  })
+
   it('reports a studio crash as an error and is usable again', async () => {
     const port = 5292
     const bridge = await setup(port, { PIXELFORGE_CHAT_STATE: path.join(scratch, 'state-crash') })
