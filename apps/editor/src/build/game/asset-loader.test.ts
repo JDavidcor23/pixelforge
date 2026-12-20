@@ -166,6 +166,94 @@ describe('loadGamePieces', () => {
     expect(fake.calls.some(([op]) => op === 'addSpriteSheet')).toBe(false)
   })
 
+  describe('theme layers', () => {
+    const layered = () => ({
+      ...publishedFiles(),
+      [url('theme', 'forest', 'piece.json', 1)]: validPiece('theme', { files: ['sheet.png', 'sheet.json', 'layer-far.png', 'layer-near.png'] }),
+      [url('theme', 'forest', 'sheet.json', 1)]: {
+        ...validThemeSheet(),
+        layers: [
+          { file: 'layer-far.png', depth: 'far', scroll: 0.1 },
+          { file: 'layer-near.png', depth: 'near', scroll: 0.8 },
+        ],
+      },
+    })
+    const themeOnly = { player: undefined, items: undefined, music: undefined, sfx: undefined }
+
+    it('registers each layer image under the theme key and its depth', async () => {
+      const fake = fakeSink()
+      const setup = deps(layered(), { sink: fake.sink })
+
+      const result = await loadGamePieces(BASE, manifest(themeOnly), { 'theme/forest': 1 }, setup)
+
+      const images = fake.calls.filter(([op]) => op === 'addImage').map(([, key]) => key)
+      expect(images).toEqual(['theme/forest@1', 'theme/forest@1:layer-far', 'theme/forest@1:layer-near'])
+      expect(result.keys).toEqual(['theme/forest@1'])
+      expect(setup.reports).toEqual([])
+    })
+
+    it('decodes the layer files from the piece folder at the published revision', async () => {
+      const decoded: string[] = []
+      const fake = fakeSink()
+      const setup = { ...deps(layered(), { sink: fake.sink }), loadImage: async (imageUrl: string) => (decoded.push(imageUrl), IMAGE) }
+
+      await loadGamePieces(BASE, manifest(themeOnly), { 'theme/forest': 1 }, setup)
+
+      expect(decoded).toContain(url('theme', 'forest', 'layer-far.png', 1))
+      expect(decoded).toContain(url('theme', 'forest', 'layer-near.png', 1))
+    })
+
+    it('drops only the layer whose image cannot be decoded and reports it, keeping the theme', async () => {
+      const fake = fakeSink()
+      const setup = deps(layered(), { sink: fake.sink, failImages: [url('theme', 'forest', 'layer-far.png', 1)] })
+
+      const result = await loadGamePieces(BASE, manifest(themeOnly), { 'theme/forest': 1 }, setup)
+
+      const images = fake.calls.filter(([op]) => op === 'addImage').map(([, key]) => key)
+      expect(images).toEqual(['theme/forest@1', 'theme/forest@1:layer-near'])
+      expect(result.keys).toEqual(['theme/forest@1'])
+      expect(setup.reports).toHaveLength(1)
+      expect(setup.reports[0]).toContain('theme/forest')
+    })
+
+    it('skips and reports a layer the envelope does not list in its files', async () => {
+      const files = {
+        ...layered(),
+        [url('theme', 'forest', 'piece.json', 1)]: validPiece('theme', { files: ['sheet.png', 'sheet.json', 'layer-far.png'] }),
+      }
+      const fake = fakeSink()
+      const setup = deps(files, { sink: fake.sink })
+
+      await loadGamePieces(BASE, manifest(themeOnly), { 'theme/forest': 1 }, setup)
+
+      const images = fake.calls.filter(([op]) => op === 'addImage').map(([, key]) => key)
+      expect(images).toEqual(['theme/forest@1', 'theme/forest@1:layer-far'])
+      expect(setup.reports).toHaveLength(1)
+    })
+
+    it('registers no layer for a theme without layers', async () => {
+      const fake = fakeSink()
+      const setup = deps(publishedFiles(), { sink: fake.sink })
+
+      await loadGamePieces(BASE, manifest(themeOnly), { 'theme/forest': 1 }, setup)
+
+      expect(fake.calls.filter(([op]) => op === 'addImage')).toEqual([['addImage', 'theme/forest@1', IMAGE]])
+    })
+
+    it('removes the layer textures together with a theme that is no longer wanted', async () => {
+      const fake = fakeSink(['theme/forest@1', 'theme/forest@1:layer-far', 'theme/forest@1:layer-far:mirrored'])
+      const setup = deps({}, { sink: fake.sink, previousKeys: ['theme/forest@1'] })
+
+      await loadGamePieces(BASE, BARE_GAME, {}, setup)
+
+      expect(fake.calls).toEqual([
+        ['remove', 'theme/forest@1'],
+        ['remove', 'theme/forest@1:layer-far'],
+        ['remove', 'theme/forest@1:layer-far:mirrored'],
+      ])
+    })
+  })
+
   it('degrades only the hero when its sheet is missing', async () => {
     const files = publishedFiles()
     delete files[url('character', 'hero', 'sheet.json', 1)]
