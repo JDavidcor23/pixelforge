@@ -1,10 +1,12 @@
-import { LEVEL_FORMAT } from '@/constants/build-game'
-import type { Level, LevelPoint, LevelRect, LevelResult } from '../types'
+import { ENTITY_CAPS, LEVEL_ENTITY_KINDS, LEVEL_FORMAT } from '@/constants/build-game'
+import type { Level, LevelEntity, LevelPoint, LevelRect, LevelResult } from '../types'
 import {
   FieldError,
   fail,
   isObject,
   readList,
+  readObject,
+  readOneOfField,
   readPoint,
   readPositive,
   readRect,
@@ -25,6 +27,18 @@ function assertInside(level: Pick<Level, 'width' | 'height'>, box: LevelPoint & 
   }
 }
 
+function readEntities(value: unknown, size: Pick<Level, 'width' | 'height'>): LevelEntity[] {
+  const items = readList(value, 'entities', { required: false })
+  if (items.length > ENTITY_CAPS.MAX_PER_LEVEL) fail(`entities must have at most ${ENTITY_CAPS.MAX_PER_LEVEL} items`)
+  return items.map((item, index) => {
+    const path = `entities[${index}]`
+    const kind = readOneOfField(readObject(item, path), 'kind', path, LEVEL_ENTITY_KINDS)
+    const point = readPoint(item, path)
+    assertInside(size, point, path)
+    return { kind, ...point }
+  })
+}
+
 /** Optional fields are copied only when present, so a hand-made level parses to exactly its file. */
 function readOptional(input: Record<string, unknown>, size: Pick<Level, 'width' | 'height'>): Partial<Level> {
   const optional: Partial<Level> = {}
@@ -37,6 +51,7 @@ function readOptional(input: Record<string, unknown>, size: Pick<Level, 'width' 
     })
   }
   if (input.story !== undefined) optional.story = readStory(input.story, 'story')
+  if (input.entities !== undefined) optional.entities = readEntities(input.entities, size)
   return optional
 }
 
@@ -69,6 +84,7 @@ function readLevel(input: unknown): Level {
     goal,
     ...(optional.checkpoints !== undefined && { checkpoints: optional.checkpoints }),
     ...(optional.story !== undefined && { story: optional.story }),
+    ...(optional.entities !== undefined && { entities: optional.entities }),
   }
 }
 

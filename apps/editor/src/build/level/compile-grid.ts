@@ -1,10 +1,12 @@
 import { LEVEL_FORMAT, LEVEL_GRID, LEVEL_SCENE } from '@/constants/build-game'
 import type { GridResult, Level, LevelGrid, LevelPoint, LevelRect } from '../types'
+import { ENTITY_KINDS } from '../entities/entity-kinds'
 import { parseLevel } from './parse-level'
 import { FieldError, fail, isObject, readList, readPositive, readStory, readText } from './read-fields'
 
-const { GLYPH } = LEVEL_GRID
+const { GLYPH, RESERVED_GLYPH_MESSAGE } = LEVEL_GRID
 const KNOWN_GLYPHS = new Set<string>(Object.values(GLYPH))
+const RESERVED_GLYPHS = new Set<string>(LEVEL_GRID.RESERVED_GLYPHS)
 
 interface Run {
   row: number
@@ -26,7 +28,11 @@ function readGrid(input: unknown): LevelGrid {
   rows.forEach((row, index) => {
     if (row.length !== columns) fail(`rows[${index}] has ${row.length} columns, expected ${columns}`)
     const unknown = [...row].findIndex((glyph) => !KNOWN_GLYPHS.has(glyph))
-    if (unknown !== -1) fail(`rows[${index}] column ${unknown} has unknown glyph "${row[unknown]}"`)
+    if (unknown !== -1) {
+      const glyph = row[unknown]
+      const label = RESERVED_GLYPHS.has(glyph) ? `glyph "${glyph}" that is ${RESERVED_GLYPH_MESSAGE}` : `unknown glyph "${glyph}"`
+      fail(`rows[${index}] column ${unknown} has ${label}`)
+    }
   })
 
   return { id, name, tile, rows, ...(story !== undefined && { story }) }
@@ -103,6 +109,10 @@ function buildLevel(grid: LevelGrid): Level {
     height: LEVEL_GRID.SPIKE_HEIGHT,
   }))
   const platforms = [...solids, ...thins].sort((a, b) => a.y - b.y || a.x - b.x)
+  // Entity glyphs are air for geometry; each becomes an entity at the center of its tile.
+  const entities = ENTITY_KINDS.flatMap(({ kind, glyph }) =>
+    findGlyphs(rows, glyph).map((cell) => ({ kind, x: cell.column * tile + tile / 2, y: cell.row * tile + tile / 2 })),
+  )
 
   return {
     version: LEVEL_FORMAT.VERSION,
@@ -121,6 +131,7 @@ function buildLevel(grid: LevelGrid): Level {
     },
     ...(checkpoints.length > 0 && { checkpoints }),
     ...(grid.story !== undefined && { story: grid.story }),
+    ...(entities.length > 0 && { entities }),
   }
 }
 
