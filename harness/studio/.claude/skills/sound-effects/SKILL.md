@@ -18,7 +18,7 @@ A sound effect is the sound editor's own recipe: one oscillator with a fixed pit
 - Four events can have a sound in the game: `player-jumped`, `item-collected`, `player-died`, `level-complete`. Any other event goes to `design/wishlist.md`.
 
 ## Steps
-1. In a draft folder `assets/sfx/<id>/v<N>/` write `piece.json` (`kind: "sfx"`, `files: ["sfx.json"]`, `brief`: `event` (one of the four) and `description`).
+1. In a draft folder `assets/sfx/<id>/v<N>/` write `piece.json` (`kind: "sfx"`, `files: ["sfx.json"]`, `brief`: `event` (one of the four, always the English id) and `description`). The piece `title` and `description` are in the owner's language, never English.
 2. Write `sfx.json`: `{ "formatVersion": 1, "name": "<id>", "synth": { "oscillator": { "type", "frequency", "detune" }, "envelope": { "attack", "decay", "sustain", "release" }, "filter": { "type", "frequency", "q" }, "masterGain" } }`.
    - `type`: `sine`, `square`, `sawtooth`, `triangle` or `white-noise` (noise ignores the frequency's pitch). `frequency` 20 to 20000 Hz (ONE fixed pitch: there is no sweep). `detune` -100 to 100.
    - `attack`, `decay`, `release` 0 to 5000 ms (an effect is 50 to 400 in total), `sustain` 0 to 1.

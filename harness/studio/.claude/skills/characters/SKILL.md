@@ -10,7 +10,7 @@ The owner chooses who they are. You sharpen them with questions and a sheet, the
 ## Proposal first, then art (the hero)
 1. Ask what he wants (questions below), one per turn.
 2. Write the proposal in the chat, short: who they are and the story behind them (2 lines), 3 to 5 physical traits that make them look like that (red cape, big boots, big eyes), how they move (light and quick, heavy and sure) and the motions you will draw (idle, run, jump, fall). Ask "como te gusta?" in his language and wait. Do not draw yet.
-3. Only after he agrees, write `piece.json` in `assets/character/<id>/v<N>/` with the proposal as its `brief` (`role`, `backstory`, `traits`, `movementFeel`, `motions`, `palette`, `sizePx`), then follow the `pixel-art` skill to draw, check and propose it. The art follows the proposal exactly.
+3. Only after he agrees, write `piece.json` (the `title` and every brief text, `role`, `backstory`, `traits`, `movementFeel`, `motions`, in the owner's language, never English; ids and keys stay English) in `assets/character/<id>/v<N>/` with the proposal as its `brief` (`role`, `backstory`, `traits`, `movementFeel`, `motions`, `palette`, `sizePx`), then follow the `pixel-art` skill to draw, check and propose it. The art follows the proposal exactly.
 4. The hero is approved in the Build panel, not in chat. Change rounds, at most two, follow `CLAUDE.md`.
 
 ## Ground rules

@@ -11,7 +11,7 @@ Goal: split the owner's story into a few beats the player lives by playing, with
 - One question per turn, 2-4 options plus "other", your pick in one line, then stop.
 - If a beat can be a place, a hazard, a rhythm or a choice, do not write it as text. The level IS the lesson.
 - Story card = title + at most 2 short lines (aim for under 12 words per line). Intro and ending follow the same limit.
-- Card text is in the owner's language; JSON keys and file names stay in English.
+- Card text is in the owner's language; JSON keys and file names stay in English. The same holds for the story piece's `title`, `text` and `pillars`.
 - Only approved beats become cards. Draft in chat first.
 
 ## Question bank (one at a time)

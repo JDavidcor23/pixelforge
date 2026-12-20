@@ -14,7 +14,7 @@ You compose chiptune songs as data. The Build panel plays them, so the owner hea
 - Never write audio files. A song is one `song.json` and `pf` and the browser do the rest.
 
 ## Steps
-1. In a draft folder `assets/music/<id>/v<N>/` write `piece.json` (`kind: "music"`, `files: ["song.json"]`, `brief`: `mood`, `scene`, `loop: true`, `bpm`, `bars`). If the song was built for a hero or a level, list it in `dependsOn` (the song goes stale if that piece changes).
+1. In a draft folder `assets/music/<id>/v<N>/` write `piece.json` (`kind: "music"`, `files: ["song.json"]`, `brief`: `mood`, `scene`, `loop: true`, `bpm`, `bars`). The piece `title`, `mood` and `scene` are in the owner's language (for example "Tema del nivel uno, tenso y amargo"), never English; the id stays English. If the song was built for a hero or a level, list it in `dependsOn` (the song goes stale if that piece changes).
 2. Write `song.json`:
    - `bpm` 60 to 200, `beatsPerBar` 4, `stepsPerBar` 16 (one step is a sixteenth).
    - `channels`: up to 4 of `pulse1`, `pulse2`, `triangle`, `noise`, each with a `volume` from 0 to 1 (pulses also take a `duty` between 0 and 1, `0.25` is thin and bright, `0.5` is round).
