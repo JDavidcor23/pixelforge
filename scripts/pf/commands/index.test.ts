@@ -33,7 +33,7 @@ after(() => roots.forEach((root) => rmSync(root, { recursive: true, force: true 
 
 describe('pf dispatcher', () => {
   it('lists the registered command names (the guard is tested against this list)', () => {
-    assert.deepEqual([...PF_COMMAND_NAMES], ['compile', 'check', 'preview', 'art', 'propose', 'status'])
+    assert.deepEqual([...PF_COMMAND_NAMES], ['compile', 'check', 'preview', 'art', 'propose', 'status', 'quote'])
     assert.ok(Object.isFrozen(PF_COMMAND_NAMES))
   })
 
@@ -46,6 +46,16 @@ describe('pf dispatcher', () => {
       assert.equal(run.code, 2, args.join(' '))
     }
     assert.equal(PF_USAGE, USAGE.trim())
+  })
+
+  it('quote is registered and says it is not available yet (exit 2, nothing on stdout, no files written)', () => {
+    const dir = workDir()
+    const run = pf(dir, 'quote', 'character/hero')
+
+    assert.equal(run.stdout, '')
+    assert.equal(run.stderr, 'pf quote is not available yet\n')
+    assert.equal(run.code, 2)
+    assert.equal(existsSync(path.join(dir, 'assets')), false)
   })
 
   it('check prints the verdict of a level and exits 0 when it is beatable', () => {

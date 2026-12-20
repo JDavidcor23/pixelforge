@@ -1,7 +1,7 @@
 import { getStudioBridgeUrl } from '@/config/env'
 import { isPieceKind, parsePieceId } from '@/build/assets/piece-id'
 import { STUDIO_BRIDGE_PATHS } from '@/constants/build-screen'
-import { APPROVAL_ACTIONS, PIECE_AUTHORS, PIECE_STATUSES, STUDIO_ASSET_PATHS, STUDIO_HTTP } from '@/constants/studio-assets'
+import { APPROVAL_ACTIONS, CONTENT_HASH_PATTERN, PIECE_AUTHORS, PIECE_STATUSES, STUDIO_ASSET_PATHS, STUDIO_HTTP } from '@/constants/studio-assets'
 import type {
   ActionRequest,
   ActionResponse,
@@ -10,6 +10,15 @@ import type {
   PieceSummary,
   PieceVersionSummary,
   ShowcasePiece,
+  SpendDecision,
+  SpendDecisionRequest,
+  SpendProgressPayload,
+  SpendQuote,
+  SpendRequestPayload,
+  SpendResponse,
+  SpendResult,
+  SpendResultPayload,
+  SpendSnapshot,
   ShowcaseReason,
   StudioActivityKind,
   StudioBridgeEvent,
@@ -31,6 +40,8 @@ const ROLES: readonly StudioChatRole[] = ['owner', 'studio', 'refusal', 'error',
 const SHOWCASE_REASONS: readonly ShowcaseReason[] = ['proposed', 'edited']
 const WRITEBACK_REFUSALS: readonly WritebackRefusal[] = ['frame_count_changed', 'size_changed', 'not_editable']
 const ACTIVITIES: readonly StudioActivityKind[] = ['thinking', 'reading', 'writing', 'checking', 'publishing', 'reviewing']
+
+const SPEND_DECISIONS: readonly SpendDecision[] = ['approve', 'decline']
 
 const HTTP_BUSY = 409
 const HTTP_INVALID = 400
@@ -114,13 +125,61 @@ function parsePieceSummary(value: unknown): PieceSummary | null {
   return { piece: piece as string, kind, id: ref.id, title, versions, latestVersion, approvedVersion, stale }
 }
 
+function isMoney(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+}
+
+function parseQuote(value: unknown): SpendQuote | null {
+  if (!isRecord(value) || !Array.isArray(value.steps)) return null
+  const { usd, generations } = value
+  if (!isMoney(usd) || !isMoney(generations)) return null
+  const steps: SpendQuote['steps'] = []
+  for (const entry of value.steps as unknown[]) {
+    if (!isRecord(entry) || typeof entry.label !== 'string' || !isMoney(entry.usd)) return null
+    steps.push({ label: entry.label, usd: entry.usd })
+  }
+  return { usd, generations, steps }
+}
+
+function parseSpendRequest(value: Record<string, unknown>): SpendRequestPayload | null {
+  const { piece, version, requestHash, balanceUsd, capUsd, spentUsd } = value
+  const quote = parseQuote(value.quote)
+  const hashOk = typeof requestHash === 'string' && CONTENT_HASH_PATTERN.test(requestHash)
+  const balanceOk = balanceUsd === null || isMoney(balanceUsd)
+  if (!isPieceId(piece) || !isVersion(version) || !hashOk || quote === null || !balanceOk || !isMoney(capUsd) || !isMoney(spentUsd)) return null
+  return { piece, version, requestHash, quote, balanceUsd: balanceUsd as number | null, capUsd, spentUsd }
+}
+
+function parseSpendProgress(value: Record<string, unknown>): SpendProgressPayload | null {
+  const { piece, version, step, total, label } = value
+  if (!isPieceId(piece) || !isVersion(version) || !isVersion(step) || !isVersion(total) || step > total || typeof label !== 'string') return null
+  return { piece, version, step, total, label }
+}
+
+function parseSpendResult(value: Record<string, unknown>): SpendResultPayload | null {
+  const { piece, version, ok, newVersion, error } = value
+  if (!isPieceId(piece) || !isVersion(version) || typeof ok !== 'boolean') return null
+  if (newVersion !== undefined && !isVersion(newVersion)) return null
+  if (error !== undefined && typeof error !== 'string') return null
+  return { piece, version, ok, ...(newVersion !== undefined && { newVersion }), ...(error !== undefined && { error }) }
+}
+
+function parseSpendSnapshot(value: unknown): SpendSnapshot | null {
+  if (!isRecord(value) || !isMoney(value.capUsd) || !isMoney(value.spentUsd) || !Array.isArray(value.pending)) return null
+  const pending = value.pending.flatMap((entry: unknown) => {
+    const request = isRecord(entry) ? parseSpendRequest(entry) : null
+    return request ? [request] : []
+  })
+  return { capUsd: value.capUsd, spentUsd: value.spentUsd, pending }
+}
+
 function parsePreview(slug: unknown, version: unknown): StudioPreview | null {
   if (typeof slug !== 'string' || typeof version !== 'number') return null
   return { slug, version }
 }
 
 function isPipelineEvent(event: StudioBridgeEvent): event is StudioPipelineEvent {
-  return event.type === 'showcase' || event.type === 'piece-status'
+  return event.type !== 'message' && event.type !== 'busy' && event.type !== 'activity' && event.type !== 'preview'
 }
 
 /** Parses one SSE `data:` payload. Anything that is not a known event is dropped (`null`). */
@@ -152,6 +211,18 @@ export function parseBridgeEvent(raw: string): StudioBridgeEvent | null {
     return reason && piece ? { type: 'showcase', reason, piece } : null
   }
   if (value.type === 'piece-status') return parsePieceStatusEvent(value)
+  if (value.type === 'spend-request') {
+    const request = parseSpendRequest(value)
+    return request ? { type: 'spend-request', ...request } : null
+  }
+  if (value.type === 'spend-progress') {
+    const progress = parseSpendProgress(value)
+    return progress ? { type: 'spend-progress', ...progress } : null
+  }
+  if (value.type === 'spend-result') {
+    const result = parseSpendResult(value)
+    return result ? { type: 'spend-result', ...result } : null
+  }
   return null
 }
 
@@ -171,7 +242,8 @@ export function parseBridgeState(value: unknown): StudioBridgeState | null {
         return piece ? [piece] : []
       })
     : undefined
-  return { game: value.game, busy: value.busy, messages, preview, ...(pieces !== undefined && { pieces }) }
+  const spend = value.spend === undefined ? null : parseSpendSnapshot(value.spend)
+  return { game: value.game, busy: value.busy, messages, preview, ...(pieces !== undefined && { pieces }), ...(spend !== null && { spend }) }
 }
 
 async function readJson(response: Response): Promise<Record<string, unknown>> {
@@ -210,6 +282,21 @@ function readActionResponse(body: Record<string, unknown>): ActionResponse | nul
 
 function readWritebackResponse(body: Record<string, unknown>): WritebackResponse | null {
   return isVersion(body.version) && typeof body.contentHash === 'string' ? { version: body.version, contentHash: body.contentHash } : null
+}
+
+function readSpendResponse(body: Record<string, unknown>): SpendResponse | null {
+  const decision = SPEND_DECISIONS.find((known) => known === body.decision)
+  return decision !== undefined && typeof body.started === 'boolean' ? { decision, started: body.started } : null
+}
+
+/** `readFailure` plus the three refusals only `/spend` gives (the body's `error` word decides). */
+async function readSpendFailure(response: Response): Promise<SpendResult> {
+  const { status } = response
+  const body = await readJson(response.clone())
+  if (status === STUDIO_HTTP.PAYMENT_REQUIRED && body.error === 'no_balance') return { ok: false, reason: 'no_balance' }
+  if (status === STUDIO_HTTP.FORBIDDEN && body.error === 'over_cap') return { ok: false, reason: 'over_cap' }
+  if (status === STUDIO_HTTP.CONFLICT && body.error === 'request_changed') return { ok: false, reason: 'request_changed' }
+  return readFailure(response)
 }
 
 async function postJson(path: string, body: unknown): Promise<Response | null> {
@@ -288,9 +375,18 @@ export const studioBridgeService = {
     return answer ? { ok: true, ...answer } : { ok: false, reason: 'invalid' }
   },
 
+  /** Answers a cost quote: approving starts the drawing in the bridge, declining spends nothing. Only posts; the bridge decides. */
+  async spend(request: SpendDecisionRequest): Promise<SpendResult> {
+    const response = await postJson(STUDIO_ASSET_PATHS.SPEND, request)
+    if (response === null) return { ok: false, reason: 'offline' }
+    if (response.status !== STUDIO_HTTP.OK) return readSpendFailure(response)
+    const answer = readSpendResponse(await readJson(response))
+    return answer ? { ok: true, ...answer } : { ok: false, reason: 'invalid' }
+  },
+
   /**
-   * Opens the SSE stream; returns the function that closes it. Chat events go to `onEvent`; `showcase` and
-   * `piece-status` events go to `onPipelineEvent` when one is given, and are dropped otherwise (as before).
+   * Opens the SSE stream; returns the function that closes it. Chat events go to `onEvent`; `showcase`,
+   * `piece-status` and `spend-*` events go to `onPipelineEvent` when one is given, and are dropped otherwise (as before).
    */
   openEvents(
     onEvent: (event: StudioChatEvent) => void,

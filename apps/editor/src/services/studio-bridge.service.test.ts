@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { ActionRequest, WritebackRequest } from '@/types/studio-chat.types'
+import type { ActionRequest, SpendRequestPayload, SpendDecisionRequest, WritebackRequest } from '@/types/studio-chat.types'
 import { parseBridgeEvent, parseBridgeState, studioBridgeService } from './studio-bridge.service'
 
 const MESSAGE = { id: 'm1', role: 'studio', text: 'hola', ts: 10 }
@@ -267,5 +267,142 @@ describe('studioBridgeService.openEvents routing', () => {
     FakeEventSource.last?.send(SHOWCASE)
 
     expect(onEvent).not.toHaveBeenCalled()
+  })
+})
+
+const QUOTE = { usd: 0.4, generations: 50, steps: [{ label: 'Animacion de correr', usd: 0.08 }, { label: 'Fondo lejano', usd: 0.01 }] }
+const REQUEST_HASH = `sha256:${'ab'.repeat(32)}`
+const SPEND_REQUEST: SpendRequestPayload = { piece: 'character/hero', version: 2, requestHash: REQUEST_HASH, quote: QUOTE, balanceUsd: 4.64, capUsd: 3, spentUsd: 0.5 }
+
+describe('parseBridgeEvent (spend events)', () => {
+  it('parses a spend-request event with its quote and the balance', () => {
+    expect(parseBridgeEvent(JSON.stringify({ type: 'spend-request', ...SPEND_REQUEST }))).toEqual({ type: 'spend-request', ...SPEND_REQUEST })
+  })
+
+  it('keeps a balance the bridge could not check as null', () => {
+    const request = { ...SPEND_REQUEST, balanceUsd: null }
+
+    expect(parseBridgeEvent(JSON.stringify({ type: 'spend-request', ...request }))).toEqual({ type: 'spend-request', ...request })
+  })
+
+  it('parses a spend-progress event', () => {
+    const event = { type: 'spend-progress', piece: 'character/hero', version: 2, step: 2, total: 4, label: 'Dibujando 2 de 4' }
+
+    expect(parseBridgeEvent(JSON.stringify(event))).toEqual(event)
+  })
+
+  it('parses a spend-result event, with or without the new version and the error', () => {
+    const done = { type: 'spend-result', piece: 'character/hero', version: 2, ok: true, newVersion: 3 }
+    const failed = { type: 'spend-result', piece: 'character/hero', version: 2, ok: false, error: 'se acabo el saldo' }
+
+    expect(parseBridgeEvent(JSON.stringify(done))).toEqual(done)
+    expect(parseBridgeEvent(JSON.stringify(failed))).toEqual(failed)
+    expect(parseBridgeEvent(JSON.stringify({ type: 'spend-result', piece: 'character/hero', version: 2, ok: true }))).toEqual({ type: 'spend-result', piece: 'character/hero', version: 2, ok: true })
+  })
+
+  it.each([
+    ['a request with a negative cost', { type: 'spend-request', ...SPEND_REQUEST, quote: { ...QUOTE, usd: -1 } }],
+    ['a request with a step that has no label', { type: 'spend-request', ...SPEND_REQUEST, quote: { ...QUOTE, steps: [{ usd: 0.1 }] } }],
+    ['a request with a balance that is a string', { type: 'spend-request', ...SPEND_REQUEST, balanceUsd: '4' }],
+    ['a request without a cap', { type: 'spend-request', piece: 'character/hero', version: 2, quote: QUOTE, balanceUsd: 1, spentUsd: 0 }],
+    ['a request without the hash the decision must echo', { type: 'spend-request', ...SPEND_REQUEST, requestHash: 'abc' }],
+    ['a request for a piece that is not kind/id', { type: 'spend-request', ...SPEND_REQUEST, piece: 'hero' }],
+    ['progress with a step past the total', { type: 'spend-progress', piece: 'character/hero', version: 2, step: 5, total: 4, label: 'x' }],
+    ['a result without ok', { type: 'spend-result', piece: 'character/hero', version: 2 }],
+    ['a result with a bad new version', { type: 'spend-result', piece: 'character/hero', version: 2, ok: true, newVersion: 0 }],
+  ])('drops %s', (_case, event) => {
+    expect(parseBridgeEvent(JSON.stringify(event))).toBeNull()
+  })
+
+  it('routes spend events to onPipelineEvent, never to the chat', () => {
+    class FakeSource {
+      static last: FakeSource
+      onmessage: ((message: MessageEvent<string>) => void) | null = null
+      onerror: (() => void) | null = null
+      constructor() {
+        FakeSource.last = this
+      }
+      close() {}
+    }
+    vi.stubGlobal('EventSource', FakeSource)
+    const chat = vi.fn()
+    const pipeline = vi.fn()
+    studioBridgeService.openEvents(chat, vi.fn(), pipeline)
+
+    FakeSource.last.onmessage?.({ data: JSON.stringify({ type: 'spend-request', ...SPEND_REQUEST }) } as MessageEvent<string>)
+
+    expect(pipeline).toHaveBeenCalledWith({ type: 'spend-request', ...SPEND_REQUEST })
+    expect(chat).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
+})
+
+describe('parseBridgeState (spend)', () => {
+  it('parses the spend snapshot with its pending requests and skips malformed ones', () => {
+    const state = parseBridgeState({ game: 'g', busy: false, messages: [], preview: null, spend: { capUsd: 3, spentUsd: 0.5, pending: [SPEND_REQUEST, { piece: 'x' }] } })
+
+    expect(state?.spend).toEqual({ capUsd: 3, spentUsd: 0.5, pending: [SPEND_REQUEST] })
+  })
+
+  it('leaves spend out when an older bridge does not send it', () => {
+    const state = parseBridgeState({ game: 'g', busy: false, messages: [], preview: null })
+
+    expect(state !== null && 'spend' in state).toBe(false)
+  })
+
+  it('ignores a spend snapshot with a bad shape and keeps the rest of the state', () => {
+    const state = parseBridgeState({ game: 'g', busy: false, messages: [], preview: null, spend: { capUsd: 'x' } })
+
+    expect(state).toEqual({ game: 'g', busy: false, messages: [], preview: null })
+  })
+})
+
+describe('studioBridgeService.spend', () => {
+  const BASE = 'http://127.0.0.1:5199'
+  const DECISION: SpendDecisionRequest = { actionId: 's1', piece: 'character/hero', version: 2, decision: 'approve', requestHash: REQUEST_HASH }
+
+  function reply(status: number, body: unknown = {}) {
+    return vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }))
+  }
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('only posts the decision as JSON to /spend and returns the typed answer', async () => {
+    const fetchMock = reply(200, { decision: 'approve', started: true })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await studioBridgeService.spend(DECISION)
+
+    expect(result).toEqual({ ok: true, decision: 'approve', started: true })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledWith(`${BASE}/spend`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(DECISION) })
+  })
+
+  it('reads a decline answer', async () => {
+    vi.stubGlobal('fetch', reply(200, { decision: 'decline', started: false }))
+
+    expect(await studioBridgeService.spend({ ...DECISION, decision: 'decline' })).toEqual({ ok: true, decision: 'decline', started: false })
+  })
+
+  it.each([
+    [409, { error: 'request_changed' }, { ok: false, reason: 'request_changed' }],
+    [409, { error: 'stale_version', latestVersion: 3 }, { ok: false, reason: 'stale_version', latestVersion: 3 }],
+    [402, { error: 'no_balance' }, { ok: false, reason: 'no_balance' }],
+    [403, { error: 'over_cap' }, { ok: false, reason: 'over_cap' }],
+    [403, {}, { ok: false, reason: 'invalid' }],
+    [404, {}, { ok: false, reason: 'not_found' }],
+    [400, {}, { ok: false, reason: 'invalid' }],
+    [500, {}, { ok: false, reason: 'offline' }],
+    [200, { decision: 'maybe', started: true }, { ok: false, reason: 'invalid' }],
+  ])('maps HTTP %i %j to %j', async (status, body, expected) => {
+    vi.stubGlobal('fetch', reply(status, body))
+
+    expect(await studioBridgeService.spend(DECISION)).toEqual(expected)
+  })
+
+  it('reports offline when the bridge cannot be reached', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('down')))
+
+    expect(await studioBridgeService.spend(DECISION)).toEqual({ ok: false, reason: 'offline' })
   })
 })

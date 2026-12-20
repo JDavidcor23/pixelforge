@@ -54,6 +54,8 @@ export const SHOWCASE_COPY = {
   EVENT_APPROVED: 'Aprobaste {title} (v{n})',
   EVENT_CHANGES: 'Pediste cambios en {title} (v{n})',
   EVENT_EDITED: 'Editaste {title} a mano (v{n})',
+  EVENT_SPEND_APPROVED: 'Aprobaste el gasto para dibujar {title} (v{n})',
+  EVENT_SPEND_DECLINED: 'Dijiste que no al gasto para dibujar {title} (v{n})',
 } as const
 
 /** What the theme sheet viewer calls each rectangle; a name not listed here shows as written. */

@@ -14,4 +14,15 @@ describe('formatChatEvent', () => {
       tone: 'success',
     })
   })
+
+  it('writes the owner answer to a cost quote', () => {
+    expect(formatChatEvent({ piece: 'character/hero', version: 2, action: 'approve_spend' })).toEqual({
+      text: 'Aprobaste el gasto para dibujar hero (v2)',
+      tone: 'success',
+    })
+    expect(formatChatEvent({ piece: 'character/hero', version: 2, action: 'decline_spend' })).toEqual({
+      text: 'Dijiste que no al gasto para dibujar hero (v2)',
+      tone: 'accent',
+    })
+  })
 })

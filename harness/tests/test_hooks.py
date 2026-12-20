@@ -203,7 +203,7 @@ class GuardPipelineTest(unittest.TestCase):
     def test_new_pf_commands_and_the_only_allowed_flags_pass(self):
         for command in ["pf propose assets/character/hero/v2", "pf status", "pf art bake assets/character/hero/v2",
                         "pf art import assets/character/hero/v3", "pf art diff character/hero 2 3",
-                        "pf preview --force", "pf propose --version 2", "pf check assets/character/hero/v2/piece.json"]:
+                        "pf preview --force", "pf quote character/hero", "pf propose --version 2", "pf check assets/character/hero/v2/piece.json"]:
             self.assertFalse(denied(self.tool("Bash", command=command)), command)
 
     def test_pf_flags_never_carry_paths_or_unknown_options(self):

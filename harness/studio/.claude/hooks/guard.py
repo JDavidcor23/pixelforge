@@ -33,7 +33,7 @@ PROTECTED_PREFIXES = (".probe",)
 PROTECTED_FOLDED = tuple(name.casefold() for name in PROTECTED)
 PROTECTED_PREFIXES_FOLDED = tuple(prefix.casefold() for prefix in PROTECTED_PREFIXES)
 # Kept equal to PF_COMMAND_NAMES in scripts/pf/commands/index.ts (a test compares them).
-PF_SUBCOMMANDS = {"compile", "check", "preview", "art", "propose", "status"}
+PF_SUBCOMMANDS = {"compile", "check", "preview", "art", "propose", "status", "quote"}
 # Kept equal to PIECE_KINDS in apps/editor/src/constants/studio-assets.ts (a test compares them). `level` is not a piece.
 PIECE_KINDS = ("story", "character", "items", "theme", "music", "sfx")
 ASSETS_DIR = "assets"
@@ -176,9 +176,9 @@ def check_bash(args: dict, root: str) -> None:
     try:
         words = shlex.split(command)
     except ValueError:
-        deny("Could not read that command. Use `pf compile|check|preview|art|propose|status ...`.")
+        deny("Could not read that command. Use `pf compile|check|preview|art|propose|status|quote ...`.")
     if len(words) < 2 or words[0] != "pf" or words[1] not in PF_SUBCOMMANDS:
-        deny("The only command available is `pf compile|check|preview|art|propose|status`.")
+        deny("The only command available is `pf compile|check|preview|art|propose|status|quote`.")
     positional = pf_arguments(words[1], words[2:])
     if any(escapes(word) for word in positional):
         deny("pf arguments must be paths inside this game folder.")

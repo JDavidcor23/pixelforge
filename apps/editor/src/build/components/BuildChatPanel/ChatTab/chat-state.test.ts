@@ -179,6 +179,17 @@ describe('chatReducer: showcase pieces', () => {
     expect(state.pieces[1]).toBe(before.pieces[1])
   })
 
+  it('spend events leave the chat state exactly as it was (the showcase panel reads them)', () => {
+    const before = withPieces([piece('hero')])
+    const events: StudioPipelineEvent[] = [
+      { type: 'spend-request', piece: 'character/hero', version: 1, requestHash: `sha256:${'ab'.repeat(32)}`, quote: { usd: 0.1, generations: 12, steps: [] }, balanceUsd: null, capUsd: 3, spentUsd: 0 },
+      { type: 'spend-progress', piece: 'character/hero', version: 1, step: 1, total: 2, label: 'x' },
+      { type: 'spend-result', piece: 'character/hero', version: 1, ok: false, error: 'x' },
+    ]
+
+    for (const event of events) expect(chatReducer(before, { type: 'pipeline-event', event })).toBe(before)
+  })
+
   it('a piece-status event marks the pieces it names as stale and ignores an unknown piece', () => {
     const before = withPieces([piece('hero'), piece('coin', { piece: 'items/coin', kind: 'items' })])
     const marked = chatReducer(before, {

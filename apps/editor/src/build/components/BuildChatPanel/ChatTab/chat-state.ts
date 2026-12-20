@@ -55,6 +55,8 @@ function applyPipelineEvent(state: StudioState, event: StudioPipelineEvent): Stu
     const pieces = applyPieceStatus(state.pieces, event)
     return pieces === state.pieces ? state : { ...state, pieces }
   }
+  // Spend events carry no piece summary: the showcase panel reads them itself (the state ignores them here).
+  if (event.type !== 'showcase') return state
   const pieces = applyShowcasePiece(state.pieces, event.reason, event.piece)
   // A hand edit is the owner's own doing: it updates the piece but never opens or badges the panel.
   if (event.reason === 'edited') return { ...state, pieces }

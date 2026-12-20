@@ -61,6 +61,8 @@ export interface StudioBridgeState {
   preview: StudioPreview | null
   /** Sealed pieces; absent from a bridge that predates the pipeline (read it as none). */
   pieces?: PieceSummary[]
+  /** The spend cap, what is spent and the quotes still waiting for an answer; absent from a bridge without a provider. */
+  spend?: SpendSnapshot
 }
 
 /** The piece a `showcase` event points at; the panel refetches `/state` for the rest. */
@@ -82,10 +84,62 @@ export type StudioChatEvent =
   | { type: 'activity'; kind: StudioActivityKind }
   | { type: 'preview'; slug: string; version: number }
 
+// ── Spend (the owner approves the cost before a provider draws) ─────────────
+
+export interface SpendQuoteStep {
+  label: string
+  usd: number
+}
+
+/** The bridge's own price for a draw request (never a number the studio claims). */
+export interface SpendQuote {
+  usd: number
+  generations: number
+  steps: SpendQuoteStep[]
+}
+
+/** A quote waiting for the owner. `requestHash` is what the decision must echo: an edited request no longer matches. */
+export interface SpendRequestPayload {
+  piece: PieceId
+  version: number
+  requestHash: string
+  quote: SpendQuote
+  /** `null` when the bridge could not check the provider balance (drawing is then blocked). */
+  balanceUsd: number | null
+  capUsd: number
+  spentUsd: number
+}
+
+export interface SpendProgressPayload {
+  piece: PieceId
+  version: number
+  step: number
+  total: number
+  label: string
+}
+
+export interface SpendResultPayload {
+  piece: PieceId
+  version: number
+  ok: boolean
+  /** The version the drawing was written to, when it worked. */
+  newVersion?: number
+  error?: string
+}
+
+export interface SpendSnapshot {
+  capUsd: number
+  spentUsd: number
+  pending: SpendRequestPayload[]
+}
+
 /** Events about pieces (the showcase panel reacts to these, not the transcript). */
 export type StudioPipelineEvent =
   | { type: 'showcase'; reason: ShowcaseReason; piece: ShowcasePiece }
   | { type: 'piece-status'; piece: PieceId; version: number; status: PieceStatus; approvedVersion: number | null; stale: PieceId[] }
+  | ({ type: 'spend-request' } & SpendRequestPayload)
+  | ({ type: 'spend-progress' } & SpendProgressPayload)
+  | ({ type: 'spend-result' } & SpendResultPayload)
 
 export type StudioBridgeEvent = StudioChatEvent | StudioPipelineEvent
 
@@ -164,3 +218,32 @@ export type BridgeFailure =
 
 export type ActionResult = ({ ok: true } & ActionResponse) | BridgeFailure
 export type WritebackResult = ({ ok: true } & WritebackResponse) | BridgeFailure
+
+// ── Spend decision (`POST /spend`, owner only) ──────────────────────────────
+
+export type SpendDecision = 'approve' | 'decline'
+
+export interface SpendDecisionRequest {
+  /** A fresh id per click: a replay of the same id returns the first answer and spends nothing twice. */
+  actionId: string
+  piece: PieceId
+  version: number
+  decision: SpendDecision
+  /** The hash from the `spend-request` the owner saw; the bridge refuses when the request changed since. */
+  requestHash: string
+}
+
+export interface SpendResponse {
+  decision: SpendDecision
+  /** True when an approval started the drawing; a decline starts nothing. */
+  started: boolean
+}
+
+/** Why a spend decision was refused, on top of the failures every bridge route shares. */
+export type SpendFailure =
+  | BridgeFailure
+  | { ok: false; reason: 'request_changed' }
+  | { ok: false; reason: 'no_balance' }
+  | { ok: false; reason: 'over_cap' }
+
+export type SpendResult = ({ ok: true } & SpendResponse) | SpendFailure

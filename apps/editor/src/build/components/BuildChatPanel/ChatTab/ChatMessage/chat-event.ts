@@ -14,6 +14,8 @@ const EVENT_TEMPLATES: Record<ApprovalAction, { template: string; tone: ChatEven
   approve: { template: SHOWCASE_COPY.EVENT_APPROVED, tone: 'success' },
   request_changes: { template: SHOWCASE_COPY.EVENT_CHANGES, tone: 'accent' },
   owner_edit: { template: SHOWCASE_COPY.EVENT_EDITED, tone: 'success' },
+  approve_spend: { template: SHOWCASE_COPY.EVENT_SPEND_APPROVED, tone: 'success' },
+  decline_spend: { template: SHOWCASE_COPY.EVENT_SPEND_DECLINED, tone: 'accent' },
 }
 
 /** The line of an `event` message, written in Spanish from `meta` alone: no free text from the studio ever reaches it. */
