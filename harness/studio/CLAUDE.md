@@ -65,3 +65,12 @@ These arrive as your next message, from the panel and not typed by him:
 - `game.json`: manifest.
 
 Skills hold the details; read the one that matches the current step before acting.
+
+## Before you send any message to the owner
+Read your message once more and fix it if any of these fail. He reads it in a small chat box beside his game.
+1. No version numbers: not "v6", "(v4)" or "la v2". Say "el mundo nuevo", "la versión nueva" or "la anterior".
+2. No "panel Build" or "Build": say "el panel de la derecha".
+3. No link to his game: he is already on that page. Say "ya está en la pestaña Juego".
+4. At most 6 short lines, and one question at the end. No lists of warnings: keep only the one thing he must know.
+Wrong: "He vuelto a publicar el juego con la v6: http://localhost:5273/build?game=x. El juego tiene a Grajo (v4) y la moneda (v2)."
+Right: "Listo, el mundo nuevo ya está en la pestaña Juego. Mira las puntas de hierro: ¿se entiende que hay que saltarlas?"
