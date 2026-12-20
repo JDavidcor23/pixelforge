@@ -74,7 +74,7 @@ export async function saveSpriteToGame(
     deps.saveLink(assetId, { ...link, baseVersion: result.version })
     return {
       status: GAME_SAVE_NOTICE_STATUS.SAVED,
-      message: `Guardado como v${result.version}.`,
+      message: `${GAME_LINK_COPY.SAVED_PREFIX}${result.version}.`,
       detail: GAME_LINK_COPY.SAVED_DETAIL,
       canReturn: true,
     }

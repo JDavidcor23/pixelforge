@@ -34,6 +34,7 @@ export const GAME_LINK_COPY = {
   CHIP_TITLE: 'Este sprite viene del juego. Usa File > Guardar en el juego.',
   OPENING: 'Abriendo desde el juego…',
   SAVING: 'Guardando en el juego…',
+  SAVED_PREFIX: 'Guardado como v',
   SAVED_DETAIL: 'Se lo avisé al estudio.',
   BACK_TO_GAME: 'Volver al juego',
   DISMISS_LABEL: 'Cerrar aviso',
