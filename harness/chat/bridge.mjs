@@ -11,8 +11,14 @@ import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 
 import { isAllowedRequest, mapClaudeEvent, ROLES } from './events.mjs'
+import { applyAction, describePiece, inspectGame, parseActionRequest, readAsset, showcaseFor, appendApproval } from './pieces.mjs'
+import { createWriteback } from './writeback.mjs'
 
 const MAX_BODY_BYTES = 16 * 1024
+/** How long an oversize upload may keep sending after the 413 went out before the socket is cut. */
+const DRAIN_GRACE_MS = 250
+const VERSION_SEGMENT = /^v([1-9][0-9]*)$/
+const ROUTE = { PIECE: 'piece', ASSET: 'asset' }
 const MAX_TEXT_CHARS = 4000
 const HEARTBEAT_MS = 15_000
 const EDITOR_WAIT_MS = 60_000
@@ -89,6 +95,8 @@ export function createBridge(config) {
   let busy = false
   let refusedThisTurn = false
   let child = null
+  /** Studio turns the owner's panel asked for while the studio was busy; they run one by one after each `turn-end`. */
+  const queuedTurns = []
   let nextId = messages.length
   const publishedDir = config.repo && path.join(config.repo, 'apps/editor/public/games', config.game)
   let preview = publishedDir && existsSync(path.join(publishedDir, 'game.json')) ? { slug: config.game, version: 0 } : null
@@ -99,8 +107,8 @@ export function createBridge(config) {
     for (const client of clients) client.write(frame)
   }
 
-  function addMessage(role, text) {
-    const message = { id: `m${++nextId}`, role, text, ts: Date.now() }
+  function addMessage(role, text, meta) {
+    const message = { id: `m${++nextId}`, role, text, ts: Date.now(), ...(meta !== undefined && { meta }) }
     messages.push(message)
     appendFileSync(historyFile, `${JSON.stringify(message)}\n`)
     broadcast({ type: 'message', message })
@@ -110,6 +118,11 @@ export function createBridge(config) {
   function setBusy(value) {
     busy = value
     broadcast({ type: 'busy', busy })
+  }
+
+  /** The turn that follows the one that just ended, when the panel queued one. */
+  function drainTurns() {
+    if (!busy && queuedTurns.length > 0) runTurn(queuedTurns.shift())
   }
 
   function handle(chatEvent) {
@@ -136,7 +149,14 @@ export function createBridge(config) {
         if (chatEvent.error && !refusedThisTurn) addMessage(ROLES.ERROR, chatEvent.error)
         refusedThisTurn = false
         setBusy(false)
+        drainTurns()
         break
+      case 'showcase': {
+        // The marker is a hint from the studio's own output: announce only what the folder proves.
+        const piece = showcaseFor(config.run, chatEvent.piece, chatEvent.version)
+        if (piece !== null) broadcast({ type: 'showcase', reason: 'proposed', piece })
+        break
+      }
     }
   }
 
@@ -162,6 +182,7 @@ export function createBridge(config) {
         addMessage(ROLES.ERROR, `The studio stopped (exit ${code}). Send your message again; details in ${stderrLog}`)
         refusedThisTurn = false
         setBusy(false)
+        drainTurns()
       }
     })
     proc.on('error', (error) => {
@@ -169,20 +190,63 @@ export function createBridge(config) {
       if (busy) {
         addMessage(ROLES.ERROR, `Could not start Claude Code (${error.message}). Is \`claude\` installed and signed in?`)
         setBusy(false)
+        drainTurns()
       }
     })
     return proc
   }
 
-  function send(text) {
-    if (busy) return { status: 409, body: { ok: false, error: 'busy' } }
-    addMessage(ROLES.OWNER, text)
+  function runTurn(text) {
     setBusy(true)
     broadcast({ type: 'activity', kind: 'thinking' })
     child ??= startClaude()
     child.stdin.write(`${JSON.stringify({ type: 'user', message: { role: 'user', content: text } })}\n`)
+  }
+
+  function send(text) {
+    if (busy) return { status: 409, body: { ok: false, error: 'busy' } }
+    addMessage(ROLES.OWNER, text)
+    runTurn(text)
     return { status: 202, body: { ok: true } }
   }
+
+  /** A turn the panel asked for (not typed by the owner): run it now, or after the current one when the studio is busy. */
+  function enqueueTurn(text) {
+    if (busy) queuedTurns.push(text)
+    else runTurn(text)
+  }
+
+  const writeback = createWriteback({
+    gameDir: config.run,
+    inspectGame: () => inspectGame(config.run),
+    showcaseFor: (piece, version) => showcaseFor(config.run, piece, version),
+    appendApproval: (entry) => appendApproval(config.run, entry),
+    broadcast,
+    addMessage,
+    enqueueTurn,
+  })
+
+  /** Announces a recorded decision: the page learns it from a structured event, in its own words. */
+  function announceDecision(effect) {
+    broadcast({
+      type: 'piece-status',
+      piece: effect.piece,
+      version: effect.version,
+      status: effect.status,
+      approvedVersion: effect.approvedVersion,
+      stale: effect.stale,
+    })
+    const meta = { piece: effect.piece, version: effect.version, action: effect.action }
+    if (effect.action === 'request_changes') {
+      const line = `Changes requested on ${effect.piece} v${effect.version}: ${effect.note}`
+      addMessage(ROLES.EVENT, line, meta)
+      enqueueTurn(line)
+    } else {
+      addMessage(ROLES.EVENT, `Approved ${effect.piece} v${effect.version}.`, meta)
+    }
+  }
+  /** The first answer to each action id of this run, so a replayed click gets the same body. */
+  const answers = new Map()
 
   function json(res, status, body, origin) {
     // No keep-alive: a few local requests, and a restart never meets a stale pooled socket.
@@ -194,22 +258,120 @@ export function createBridge(config) {
     return { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' }
   }
 
-  function readBody(req) {
-    return new Promise((resolve, reject) => {
+  /**
+   * The 413 for a body over its cap. It goes out first, with `Connection: close`; what the client is still sending
+   * is discarded, and the socket is cut only after the response left (a client that is cut first sees a reset,
+   * not the 413).
+   */
+  function tooLarge(req, res, origin) {
+    json(res, 413, { ok: false, error: 'too large' }, origin)
+    res.once('finish', () => {
+      if (!req.complete) setTimeout(() => req.destroy(), DRAIN_GRACE_MS).unref()
+    })
+  }
+
+  /** The body as text, or `null` once it answered (413) or the client went away. */
+  function readBody(req, res, origin, cap = MAX_BODY_BYTES) {
+    const declared = Number(req.headers['content-length'])
+    if (Number.isFinite(declared) && declared > cap) {
+      tooLarge(req, res, origin)
+      req.resume()
+      return Promise.resolve(null)
+    }
+    return new Promise((resolve) => {
       let size = 0
+      let over = false
       const chunks = []
       req.on('data', (chunk) => {
+        if (over) return
         size += chunk.length
-        if (size > MAX_BODY_BYTES) {
-          reject(new Error('too large'))
-          req.destroy()
+        if (size > cap) {
+          over = true
+          chunks.length = 0
+          tooLarge(req, res, origin)
+          resolve(null)
           return
         }
         chunks.push(chunk)
       })
-      req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
-      req.on('error', reject)
+      req.on('end', () => {
+        if (!over) resolve(Buffer.concat(chunks).toString('utf8'))
+      })
+      req.on('error', () => resolve(null))
     })
+  }
+
+  /** The decoded path segments of `/<route>/...` taken from the raw request target (the URL parser would fold `..` away). */
+  function routeSegments(req, route) {
+    const parts = (req.url ?? '/').split('?')[0].split('/')
+    if (parts[1] !== route) return null
+    try {
+      return parts.slice(2).map((part) => decodeURIComponent(part))
+    } catch {
+      return []
+    }
+  }
+
+  function readVersion(segment) {
+    const match = VERSION_SEGMENT.exec(segment ?? '')
+    return match === null ? null : Number(match[1])
+  }
+
+  function sendAsset(res, asset, origin) {
+    res.writeHead(200, {
+      'Content-Type': asset.contentType,
+      'Content-Length': asset.bytes.length,
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-store',
+      Connection: 'close',
+      ...corsHeaders(origin),
+    })
+    res.end(asset.bytes)
+  }
+
+  /** Reads and parses a JSON body, answering 415, 413 or 400 itself; `null` means the response was sent. */
+  async function readJsonBody(req, res, origin, cap = MAX_BODY_BYTES) {
+    if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) {
+      json(res, 415, { ok: false, error: 'json only' }, origin)
+      return null
+    }
+    const text = await readBody(req, res, origin, cap)
+    if (text === null) return null
+    try {
+      return { value: JSON.parse(text) }
+    } catch {
+      json(res, 400, { ok: false, error: 'invalid body' }, origin)
+      return null
+    }
+  }
+
+  async function handleAction(req, res, origin) {
+    const body = await readJsonBody(req, res, origin)
+    if (body === null) return
+    const parsed = parseActionRequest(body.value)
+    if (!parsed.ok) {
+      json(res, 400, { ok: false, error: parsed.error }, origin)
+      return
+    }
+    const { request } = parsed
+    const known = answers.get(request.actionId)
+    if (known !== undefined) {
+      json(res, known.status, known.body, origin)
+      return
+    }
+    const result = applyAction(config.run, request)
+    if (result.effect !== undefined) {
+      answers.set(request.actionId, { status: result.status, body: result.body })
+      announceDecision(result.effect)
+    }
+    json(res, result.status, result.body, origin)
+  }
+
+  async function handleWriteback(req, res, origin) {
+    const body = await readJsonBody(req, res, origin, writeback.maxBodyBytes)
+    if (body === null) return
+    const result = await writeback.handle(body.value)
+    json(res, result.status, result.body, origin)
   }
 
   const server = createServer(async (req, res) => {
@@ -232,7 +394,31 @@ export function createBridge(config) {
       return
     }
     if (req.method === 'GET' && url.pathname === '/state') {
-      json(res, 200, { game: config.game, busy, messages, preview }, origin)
+      json(res, 200, { game: config.game, busy, messages, preview, pieces: inspectGame(config.run).summaries }, origin)
+      return
+    }
+    if (req.method === 'GET' && routeSegments(req, ROUTE.PIECE) !== null) {
+      const [kind, id, folder, ...extra] = routeSegments(req, ROUTE.PIECE)
+      const version = readVersion(folder)
+      const piece = version === null || extra.length > 0 ? null : describePiece(config.run, kind, id, version)
+      if (piece === null) json(res, 404, { ok: false, error: 'not found' }, origin)
+      else json(res, 200, piece, origin)
+      return
+    }
+    if (req.method === 'GET' && routeSegments(req, ROUTE.ASSET) !== null) {
+      const [kind, id, folder, file, ...extra] = routeSegments(req, ROUTE.ASSET)
+      const version = readVersion(folder)
+      const asset = version === null || extra.length > 0 || file === undefined ? null : readAsset(config.run, { kind, id, version, file })
+      if (asset === null) json(res, 404, { ok: false, error: 'not found' }, origin)
+      else sendAsset(res, asset, origin)
+      return
+    }
+    if (req.method === 'POST' && url.pathname === '/action') {
+      await handleAction(req, res, origin)
+      return
+    }
+    if (req.method === 'POST' && url.pathname === '/writeback') {
+      await handleWriteback(req, res, origin)
       return
     }
     if (req.method === 'GET' && url.pathname === '/events') {
@@ -252,17 +438,9 @@ export function createBridge(config) {
       return
     }
     if (req.method === 'POST' && url.pathname === '/message') {
-      if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) {
-        json(res, 415, { ok: false, error: 'json only' }, origin)
-        return
-      }
-      let text
-      try {
-        text = String(JSON.parse(await readBody(req)).text ?? '').trim()
-      } catch {
-        json(res, 400, { ok: false, error: 'invalid body' }, origin)
-        return
-      }
+      const body = await readJsonBody(req, res, origin)
+      if (body === null) return
+      const text = String(body.value?.text ?? '').trim()
       if (!text || text.length > MAX_TEXT_CHARS) {
         json(res, 400, { ok: false, error: `text must be 1-${MAX_TEXT_CHARS} characters` }, origin)
         return
