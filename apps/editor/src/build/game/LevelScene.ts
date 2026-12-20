@@ -15,7 +15,7 @@ import { formatLevelLabel } from './level-label'
 import { toColor, toRgb } from './phaser-color'
 import { createLevelRules, type LevelRules } from './level-rules'
 import { createPlatformerController, type PlatformerController } from './platformer-controller'
-import { layoutBackground, pickSkyColor } from './theme-layout'
+import { findFloorLine, layoutBackground, mostCommonColor } from './theme-layout'
 import type { Level, LevelEntity, LevelPlayback, LevelPoint, LevelRect, LevelSceneData } from '../types'
 import type { LoadedPieces, PlayerBody } from '../types/runtime.types'
 import type { Facing, ThemeFrameName } from '../types/studio-assets.types'
@@ -80,7 +80,7 @@ export class LevelScene extends Phaser.Scene {
     this.controller = createPlatformerController(PLATFORMER)
     this.rules = createLevelRules(level, gameBus.events)
 
-    this.drawBackground()
+    this.drawBackground(level)
     const platforms = this.physics.add.staticGroup()
     level.platforms.forEach((rect) => platforms.add(this.drawTile(rect, pickPlatformFrame(rect), LEVEL_SCENE.PLATFORM_COLOR)))
     level.hazards.forEach((rect) => this.drawTile(rect, 'spikes', LEVEL_SCENE.HAZARD_COLOR))
@@ -172,39 +172,45 @@ export class LevelScene extends Phaser.Scene {
     }
   }
 
-  /** A themed level paints the sky and a slowly scrolling background; with no theme nothing changes. */
-  private drawBackground() {
+  /**
+   * A themed level paints the sky and a skyline that stands on the floor and scrolls slowly sideways; with no theme
+   * nothing changes. The sky is the cell's top-row color and a pit shows its bottom-row color, so the cell never
+   * repeats upward or downward.
+   */
+  private drawBackground(level: Level) {
     this.background = undefined
     const { theme } = this.art
     if (!theme) return
     this.cameras.main.setBackgroundColor(theme.piece.envelope.brief.skyColor)
     if (theme.piece.sheet.frames.bg === undefined) return
     const frame = this.textures.getFrame(theme.key, RUNTIME_ART.BACKGROUND_FRAME)
-    const { band, sky } = layoutBackground(
-      { width: BUILD_GAME.WIDTH, height: BUILD_GAME.HEIGHT },
+    const skyColor = this.readRowColor(theme.key, frame.width, 0)
+    if (skyColor !== undefined) this.cameras.main.setBackgroundColor(skyColor)
+    const { band, base } = layoutBackground(
+      { screenWidth: BUILD_GAME.WIDTH, floorLine: findFloorLine(level.platforms, level.height), levelHeight: level.height },
       { width: frame.width, height: frame.height },
     )
-    const skyColor = this.readSkyColor(theme.key, frame.width)
-    if (skyColor !== undefined && sky.height > 0) {
+    const baseColor = this.readRowColor(theme.key, frame.width, frame.height - 1)
+    if (baseColor !== undefined && base.height > 0) {
       this.add
-        .rectangle(sky.x, sky.y, sky.width, sky.height, toColor(skyColor))
+        .rectangle(base.x, base.y, base.width, base.height, toColor(baseColor))
         .setOrigin(0, 0)
-        .setScrollFactor(0)
+        .setScrollFactor(0, 1)
     }
     this.background = this.add
       .tileSprite(band.x, band.y, band.width, band.height, theme.key, RUNTIME_ART.BACKGROUND_FRAME)
       .setOrigin(0, 0)
-      .setScrollFactor(0)
+      .setScrollFactor(0, 1)
   }
 
-  /** The most common color of the background cell's top row, so the sky above the band continues it. */
-  private readSkyColor(key: string, cellWidth: number): string | undefined {
+  /** The most common color of one row of the background cell. */
+  private readRowColor(key: string, cellWidth: number, y: number): string | undefined {
     const row: string[] = []
     for (let x = 0; x < cellWidth; x += 1) {
-      const pixel = this.textures.getPixel(x, 0, key, RUNTIME_ART.BACKGROUND_FRAME)
+      const pixel = this.textures.getPixel(x, y, key, RUNTIME_ART.BACKGROUND_FRAME)
       if (pixel) row.push(`#${pixel.color.toString(16).padStart(6, '0')}`)
     }
-    return pickSkyColor(row)
+    return mostCommonColor(row)
   }
 
   private scrollBackground() {
