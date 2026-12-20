@@ -1,8 +1,10 @@
 import { SHOWCASE_PIECE_ORDER, TAB_KEYS } from '@/constants/build-screen'
 import { SHOWCASE_COPY } from '@/constants/showcase-copy'
 import { ART_LIMITS, HAND_EDIT_KINDS } from '@/constants/studio-assets'
+import { buildGameAssetHref, type EditablePieceKind } from '@/lib/game-asset-link'
 import type { PieceKind, SheetSpec } from '@/build/types/studio-assets.types'
-import type { PieceSummary } from '@/types/studio-chat.types'
+import type { ApprovalBarError } from './showcase.types'
+import type { ChatView, PieceSummary } from '@/types/studio-chat.types'
 
 export type VersionPill = 'pending' | 'approved' | 'changes' | 'stale' | 'tampered'
 
@@ -94,4 +96,24 @@ export function canHandEdit(piece: PieceSummary, version: number, sheet: SheetSp
   if (sheet === null || !HAND_EDIT_KINDS.some((kind) => kind === piece.kind)) return false
   if (version !== piece.latestVersion || statusOf(piece, version) === 'tampered') return false
   return sheet.frame.w === sheet.frame.h && sheet.count <= ART_LIMITS.MAX_FRAMES
+}
+
+/** The link "Editar a mano" opens in a new tab, or `null` when the piece cannot be edited by hand right now. */
+export function handEditHref(piece: PieceSummary, version: number, sheet: SheetSpec | null): string | null {
+  return canHandEdit(piece, version, sheet) ? buildGameAssetHref(piece.kind as EditablePieceKind, piece.id, version) : null
+}
+
+/** What the bar says under the buttons after a failed request. A stale one is told by the banner, so it says nothing. */
+export function approvalErrorCopy(error: ApprovalBarError | null): string | null {
+  if (error === null || error === 'stale') return null
+  return error === 'tampered' ? SHOWCASE_COPY.ERROR_TAMPERED : SHOWCASE_COPY.ERROR_ACTION
+}
+
+export type PanelView = 'loading' | 'offline' | 'empty' | 'ready'
+
+/** Which of the panel's four faces to show; pieces already loaded stay on screen when the stream drops. */
+export function resolvePanelView(view: ChatView, pieceCount: number): PanelView {
+  if (view === 'connecting') return 'loading'
+  if (view === 'offline') return 'offline'
+  return pieceCount === 0 ? 'empty' : 'ready'
 }

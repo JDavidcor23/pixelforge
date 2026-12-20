@@ -8,11 +8,17 @@ import { studioBridgeService } from '@/services/studio-bridge.service'
 import { chatReducer, INITIAL_CHAT_STATE, resolveChatView } from './chat-state'
 import type { StudioPreview, StudioSendResult } from '@/types/studio-chat.types'
 
+interface ChatBridgeOptions {
+  /** The chat tab owns the preview URL; a second reader of the bridge (the showcase) must not push it again. */
+  drivesPreview?: boolean
+}
+
 /**
  * All chat state lives here in one reducer (ADR 0014: not in the store, nothing subscribed to the game).
  * A live `preview` event is pushed into the URL from the event handler, never read back from the game.
+ * The same reducer holds the sealed pieces and which view ("Juego" or "Presentación") is up.
  */
-export function useChatBridge() {
+export function useChatBridge({ drivesPreview = true }: ChatBridgeOptions = {}) {
   const [state, dispatch] = useReducer(chatReducer, INITIAL_CHAT_STATE)
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -35,6 +41,17 @@ export function useChatBridge() {
     closeEventsRef.current = null
   }, [])
 
+  /** Reads /state again without touching the stream: the truth for the pieces after an event or a 409. */
+  const refresh = useCallback(async () => {
+    const attempt = attemptRef.current
+    try {
+      const bridgeState = await studioBridgeService.getState()
+      if (attempt === attemptRef.current) dispatch({ type: 'state-loaded', state: bridgeState })
+    } catch {
+      // The stream reports a lost bridge; a failed refresh keeps what is on screen.
+    }
+  }, [])
+
   const connect = useCallback(
     async (isForced: boolean) => {
       if (!isStudioBridgeEnabled()) return dispatch({ type: 'offline' })
@@ -52,11 +69,20 @@ export function useChatBridge() {
       }
 
       // Open the stream first, then fetch /state: messages are deduped by id, so the overlap is safe.
-      closeEventsRef.current = studioBridgeService.openEvents((event) => {
-        if (!isCurrent()) return
-        dispatch({ type: 'event', event, now: Date.now() })
-        if (event.type === 'preview') showPreview({ slug: event.slug, version: event.version })
-      }, goOffline)
+      closeEventsRef.current = studioBridgeService.openEvents(
+        (event) => {
+          if (!isCurrent()) return
+          dispatch({ type: 'event', event, now: Date.now() })
+          if (drivesPreview && event.type === 'preview') showPreview({ slug: event.slug, version: event.version })
+        },
+        goOffline,
+        (event) => {
+          if (!isCurrent()) return
+          dispatch({ type: 'pipeline-event', event })
+          // The event names the piece; /state has its whole history and the hashes.
+          if (event.type === 'showcase') void refresh()
+        },
+      )
 
       try {
         const bridgeState = await studioBridgeService.getState()
@@ -64,15 +90,18 @@ export function useChatBridge() {
         if (closeEventsRef.current === null) return goOffline()
         dispatch({ type: 'state-loaded', state: bridgeState })
         const { preview } = bridgeState
-        if (preview && shouldApplyPreview(searchParamsRef.current, preview)) showPreview(preview)
+        if (drivesPreview && preview && shouldApplyPreview(searchParamsRef.current, preview)) showPreview(preview)
       } catch {
         goOffline()
       } finally {
         if (isCurrent()) isInFlightRef.current = false
       }
     },
-    [closeEvents, showPreview],
+    [closeEvents, showPreview, refresh, drivesPreview],
   )
+
+  const openShowcase = useCallback(() => dispatch({ type: 'showcase-open' }), [])
+  const chooseGame = useCallback(() => dispatch({ type: 'showcase-choose-game' }), [])
 
   useEffect(() => {
     void connect(true)
@@ -113,7 +142,13 @@ export function useChatBridge() {
     busy: state.busy,
     activity: state.activity,
     items: state.items,
+    pieces: state.pieces,
+    showcaseMode: state.showcaseMode,
+    pendingCount: state.pending.length,
     send,
     retry,
+    refresh,
+    openShowcase,
+    chooseGame,
   }
 }

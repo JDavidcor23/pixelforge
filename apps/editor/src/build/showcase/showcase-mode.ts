@@ -1,4 +1,5 @@
-import { SHOWCASE_MODES } from '@/constants/build-screen'
+import { SHOWCASE_GAME_COMMANDS, SHOWCASE_MODES } from '@/constants/build-screen'
+import type { GameCommand } from '@/build/types'
 import type { PieceId } from '@/build/types/studio-assets.types'
 import type { ShowcaseEffect, ShowcaseModeName, ShowcaseModeState, ShowcaseTransition } from './showcase.types'
 
@@ -18,6 +19,11 @@ export function effectsForModeChange(from: ShowcaseModeName, to: ShowcaseModeNam
 }
 
 /** Only the three fields of the view state: a caller may pass a bigger state (the chat's) and must not get it back. */
+/** The game bus command that carries an effect out (the existing `pause` and `resume`; the audio follows, D13). */
+export function commandForEffect(effect: ShowcaseEffect): GameCommand {
+  return effect.type === 'pause-game' ? SHOWCASE_GAME_COMMANDS.OPEN : SHOWCASE_GAME_COMMANDS.CLOSE
+}
+
 function viewState(state: ShowcaseModeState, changes: Partial<ShowcaseModeState>): ShowcaseModeState {
   const { showcaseMode, manualGameChoice, pending } = state
   return { showcaseMode, manualGameChoice, pending, ...changes }

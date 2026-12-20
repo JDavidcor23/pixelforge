@@ -3,8 +3,11 @@ import { describe, expect, it } from 'vitest'
 import { validCharacterSheet, validThemeSheet } from '@/build/assets/fixtures'
 import {
   approvalAvailability,
+  approvalErrorCopy,
   badgeLabel,
   canHandEdit,
+  handEditHref,
+  resolvePanelView,
   fillTemplate,
   kindLabel,
   nextTabIndex,
@@ -173,5 +176,39 @@ describe('kindLabel', () => {
     expect(kindLabel('character')).toBe('Personaje')
     expect(kindLabel('theme')).toBe('Ambiente')
     expect(kindLabel('story')).toBe('Historia')
+  })
+})
+
+describe('handEditHref', () => {
+  it('is the deep link of the sprite editor for an editable newest version, and null otherwise', () => {
+    const hero = summary('character/hero', ['superseded', 'proposed'])
+
+    expect(handEditHref(hero, 2, validCharacterSheet())).toBe('/sprites?gameAsset=character/hero@2')
+    expect(handEditHref(hero, 1, validCharacterSheet())).toBeNull()
+    expect(handEditHref(hero, 2, null)).toBeNull()
+    expect(handEditHref(summary('story/plot', ['proposed']), 1, validCharacterSheet())).toBeNull()
+  })
+})
+
+describe('approvalErrorCopy', () => {
+  it('says a tampered version changed, says nothing for a stale one (the banner speaks), and is calm for the rest', () => {
+    expect(approvalErrorCopy('tampered')).toBe('Esta versión cambió. Pide una nueva al estudio.')
+    expect(approvalErrorCopy('stale')).toBeNull()
+    expect(approvalErrorCopy('offline')).toBe('No se pudo enviar. Inténtalo otra vez.')
+    expect(approvalErrorCopy('invalid')).toBe('No se pudo enviar. Inténtalo otra vez.')
+    expect(approvalErrorCopy(null)).toBeNull()
+  })
+})
+
+describe('resolvePanelView', () => {
+  it('waits while connecting, says offline when the studio never answered, and shows pieces or the empty state', () => {
+    expect(resolvePanelView('connecting', 0)).toBe('loading')
+    expect(resolvePanelView('offline', 0)).toBe('offline')
+    expect(resolvePanelView('ready', 0)).toBe('empty')
+    expect(resolvePanelView('ready', 2)).toBe('ready')
+  })
+
+  it('keeps showing the pieces already loaded when the stream drops', () => {
+    expect(resolvePanelView('ready', 2)).toBe('ready')
   })
 })

@@ -3,6 +3,9 @@ import { parseSheet } from '@/build/assets/parse-sheet'
 import { PIECE_FILE, SHEET_PIECE_KINDS } from '@/constants/studio-assets'
 import type { PieceEnvelope, PieceKind, SheetSpec } from '@/build/types/studio-assets.types'
 import type { PieceSummary } from '@/types/studio-chat.types'
+
+/** What a load needs to know about a piece: where it is, not how it is doing. */
+export type PieceLocator = Pick<PieceSummary, 'piece' | 'kind' | 'id'>
 import type { ShowcaseLoadResult } from './showcase.types'
 
 const BLOB_URL_PREFIX = 'blob:'
@@ -21,7 +24,7 @@ function isSheetKind(kind: PieceKind): kind is (typeof SHEET_PIECE_KINDS)[number
   return SHEET_PIECE_KINDS.some((known) => known === kind)
 }
 
-async function readSheetSpec(deps: LoadShowcaseDeps, piece: PieceSummary, version: number): Promise<SheetSpec | string> {
+async function readSheetSpec(deps: LoadShowcaseDeps, piece: PieceLocator, version: number): Promise<SheetSpec | string> {
   const blob = await deps.fetchBlob(pieceAssetPath(piece.kind, piece.id, version, PIECE_FILE.SHEET_SPEC))
   if (blob === null) return `${PIECE_FILE.SHEET_SPEC} could not be loaded`
   let json: unknown
@@ -38,7 +41,7 @@ async function readSheetSpec(deps: LoadShowcaseDeps, piece: PieceSummary, versio
  * Everything one viewer draws, fetched once. Bytes always come through `fetchBlob` and reach a viewer only as a
  * `blob:` URL (plan 4.3.1); a URL that is not one is refused. Never throws: a failure is a message for the panel.
  */
-export async function loadShowcasePiece(deps: LoadShowcaseDeps, piece: PieceSummary, version: number): Promise<ShowcaseLoadResult> {
+export async function loadShowcasePiece(deps: LoadShowcaseDeps, piece: PieceLocator, version: number): Promise<ShowcaseLoadResult> {
   const { kind, id } = piece
   if (kind === 'music' || kind === 'sfx') return { ok: true, data: { kind: 'audio' } }
 

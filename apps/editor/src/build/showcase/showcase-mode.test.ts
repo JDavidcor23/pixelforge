@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { chooseGame, INITIAL_SHOWCASE_MODE, openShowcase, proposeToShowcase } from './showcase-mode'
+import { chooseGame, commandForEffect, INITIAL_SHOWCASE_MODE, openShowcase, proposeToShowcase } from './showcase-mode'
 import type { ShowcaseEffect, ShowcaseModeState } from './showcase.types'
 
 const HERO = 'character/hero'
@@ -74,5 +74,12 @@ describe('showcase mode transitions', () => {
     )
     expect(new Set(effects.map((effect) => effect.type))).toEqual(new Set(['pause-game', 'resume-game']))
     expect(state.showcaseMode).toBe('game')
+  })
+})
+
+describe('commandForEffect', () => {
+  it('maps a pause or resume effect to the game bus command of the same meaning', () => {
+    expect(commandForEffect({ type: 'pause-game' })).toBe('pause')
+    expect(commandForEffect({ type: 'resume-game' })).toBe('resume')
   })
 })
