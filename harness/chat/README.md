@@ -12,13 +12,14 @@ Every route first passes the loopback Host and editor Origin check (403 otherwis
 
 | Route | What it does |
 | --- | --- |
-| `GET /state` | game, busy flag, chat messages, preview, and `pieces`: every sealed piece with the status of each version |
-| `GET /events` | server-sent events: chat events plus `showcase` and `piece-status`. No event ids, no replay: the page refetches `/state` on open and on error |
+| `GET /state` | game, busy flag, chat messages, preview, `pieces` (every sealed piece with the status of each version) and `spend` (`{ capUsd, spentUsd, pending }`: the quotes waiting for the owner) |
+| `GET /events` | server-sent events: chat events plus `showcase`, `piece-status`, `spend-request`, `spend-progress` and `spend-result`. No event ids, no replay: the page refetches `/state` on open and on error |
 | `POST /message` | the owner's chat message (409 while the studio is busy) |
 | `GET /piece/<kind>/<id>/v<N>` | the validated `piece.json` with its status, hash and author |
 | `GET /asset/<kind>/<id>/v<N>/<file>` | the bytes of a file the piece lists: only `.png` and `.json`, fixed content type, `nosniff` |
 | `POST /action` | `approve` or `request_changes` on the latest sealed version (below) |
 | `POST /writeback` | a hand edit from an editor, saved as a new approved version (below) |
+| `POST /spend` | the owner approves or declines the cost of a provider drawing (below) |
 
 ## Approvals
 
@@ -77,6 +78,47 @@ does the rest:
   uses: `gameDir`, `inspectGame()`, `showcaseFor(piece, version)`, `appendApproval(entry)`, `broadcast(event)`,
   `addMessage(role, text, meta)` and `enqueueTurn(text)` (and, for tests only, `renameDir` and `now`).
 
+## Provider drawing and spending
+
+The studio never calls a drawing provider and never sees a key. It writes `draw_request.json` in a draft folder and runs
+`pf quote <kind>/<id>`, which checks the request locally and prints
+`PIXELFORGE_SHOWCASE {"needs":"spend","piece":...,"version":...}`. The bridge reads that as a hint only: `spend.mjs`
+re-reads the draft, prices it from the fixed table in `provider-prices.mjs` (about 0.008 USD a generation, shown as
+"aprox."), reads the balance, keeps the quote in `/state` `spend.pending` and broadcasts `spend-request` with the
+`requestHash` (the sha256 of the exact bytes of `draw_request.json`).
+
+`POST /spend` body: `{ actionId, piece, version, decision: "approve" | "decline", requestHash }`, behind the same Origin,
+Host and content-type guards as `/action`.
+
+| Answer | When |
+| --- | --- |
+| `200 {ok, decision, started}` | recorded (`approve_spend` or `decline_spend`, with the quoted cost); an approval starts the drawing. A replayed `actionId` gets the same answer and spends nothing |
+| `400` | not a decision |
+| `402 no_balance` | no key, the balance cannot be read ("No pude verificar el saldo."), or it is lower than the cost |
+| `403 over_cap` | what is spent plus reserved plus this cost passes `PIXELFORGE_SPEND_CAP_USD` (default 3.00) |
+| `409` | `request_changed` (the bytes differ from what the owner saw), `stale_version {latestVersion}`, `action_id_reused`, `busy` (one drawing at a time) |
+
+- Steps run one at a time. Money is reserved before each call, settled after it and refunded when the provider did not
+  charge. The ledger (`spend.json`) and every job (`jobs/`) live in `<run root>/.chat/<game>/`, outside the game folder;
+  a ledger that cannot be read turns drawing off (`500 ledger_unreadable`) instead of starting from zero.
+- A job that already has a provider id is saved before it is polled: after a restart the bridge polls it and never
+  submits it again (`resume()`). A one-call step (the hero base, a tile, an object) has no id, so a crash in the middle
+  of that call can be paid twice; it is still counted against the cap.
+- A stopped drawing keeps what it drew: approving the same request again pays only for the steps that are not done.
+- The drawing becomes a new version `v<M>` (the highest folder plus one) built under `tmp/`, checked with the piece's
+  checker (provider profile: up to 48 colors), and renamed into `assets/`. The draft `v<N>` stays a draft. The author
+  `provider` comes from a second `approve_spend` record (`<actionId>:drawn`, note starting `drawn`) that carries the new
+  version's own hash. The envelope gets `generator { provider: "pixellab", note }`. Hand edit works on it like on any version.
+- The studio gets one turn per outcome (`Studio event: drawing of ... finished as v<M>, waiting for the owner.`,
+  `... stopped: <reason>.` or `Studio event: owner declined the cost of drawing ...`).
+- The key is read only in `provider.mjs` at call time: the file named by `PIXELFORGE_PIXELLAB_KEY_FILE`, then
+  `~/PixelForgeStudio/.secrets/pixellab`, then the `PIXELLAB_API_KEY=` line in `<PIXELFORGE_REPO>/apps/editor/.env.local`.
+  It is never put in `process.env`, logged, broadcast or written, and errors are redacted. `claude` is started with an
+  environment without any provider variable (`scrubbedEnv`), and `launch.sh` removes them before `exec` (`scrub-env.sh`).
+- Files: `spend.mjs` (controller), `spend-ledger.mjs`, `provider.mjs` (Pixellab client), `provider-key.mjs`,
+  `provider-prices.mjs`, `provider-convert.mjs` (provider PNGs to `sheet.png`, `sheet.json` and `layer-*.png`),
+  `provider-pixels.mjs`. Tests use a mock provider (`testdata/mock-pixellab.mjs`) and never a real key.
+
 ## Tests
 
-`pnpm run test:harness` (real HTTP on fixed local ports and a fake `claude`, `testdata/fake-claude.mjs`). `writeback.test.mjs` uses ports 5500 and up, `bridge.test.mjs` 5291-5399.
+`pnpm run test:harness` (real HTTP on fixed local ports and a fake `claude`, `testdata/fake-claude.mjs`). `writeback.test.mjs` uses ports 5500 and up, `bridge.test.mjs` 5291-5399, `bridge-spend.test.mjs` 5600 and up.

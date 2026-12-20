@@ -303,6 +303,20 @@ class CheckTest(unittest.TestCase):
         self.assertIn("failed", output["reason"])
         self.assertIn("pf check assets/character/bad/v1/piece.json", output["reason"])
 
+    def test_a_draft_waiting_for_its_drawing_is_not_checked_yet_and_says_why(self):
+        folder = os.path.join(self.root, "assets", "character", "bad", "v1")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "draw_request.json"), "w") as handle:
+            handle.write("{}")
+        output = self.written("assets/character/bad/v1/piece.json")
+        self.assertNotEqual(output.get("decision"), "block")
+        context = output["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("pf quote", context)
+        self.assertNotIn("called", context, "pf check did not run")
+        with open(os.path.join(folder, "sheet.png"), "w") as handle:
+            handle.write("x")
+        self.assertEqual(self.written("assets/character/bad/v1/piece.json")["decision"], "block", "once a sheet is there the check runs again")
+
     def test_other_asset_files_are_not_checked_on_write(self):
         for path in ["assets/character/hero/v2/source.json", "assets/music/meadow/v1/song.json", "assets/sfx/coin/v1/sfx.json"]:
             self.assertEqual(self.written(path), {}, path)
@@ -595,6 +609,19 @@ class StudioInstructionsTest(unittest.TestCase):
                          "unless `pf check` passed", "design/wishlist.md", "Changes requested on", "owner edited",
                          "approval comes from the panel"]:
             self.assertIn(fragment, text)
+
+    def test_the_provider_drawing_flow_is_taught_and_the_studio_never_spends(self):
+        text = self.read("CLAUDE.md")
+        for fragment in ["never spend money", "draw_request.json", "pf quote", "boceto", '"sketch"',
+                         "drawing of <kind>/<id> finished as v<N>", "drawing of <kind>/<id> v<N> stopped", "owner declined the cost",
+                         "no_key", "no_balance", "over_cap", "check_failed"]:
+            self.assertIn(fragment, text)
+        skill = self.read(".claude", "skills", "pixel-art", "SKILL.md")
+        for fragment in ["pf quote", "ENGLISH", "hero-base", "approves the cost in the Build panel", '"provider": "sketch"', "never spend money"]:
+            self.assertIn(fragment, skill)
+        build = self.read(".claude", "skills", "pixelforge-build", "SKILL.md")
+        for fragment in ["draw_request.json", "pf quote", "background-layer", "hero-base", "generator"]:
+            self.assertIn(fragment, build)
 
     def test_every_creative_skill_ends_by_proposing_and_waiting(self):
         for skill in ["pixel-art", "music", "sound-effects"]:
