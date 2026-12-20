@@ -5,8 +5,6 @@ import { SONG_LIMITS } from '@/constants/studio-assets'
 export const BUILD_AUDIO_VIEWER_COPY = {
   KIND_MUSIC: 'Música',
   KIND_SFX: 'Efecto de sonido',
-  PLAY: 'Reproducir',
-  STOP: 'Parar',
   TRY: 'Probar',
   PLAY_MUSIC_LABEL: 'Reproducir música',
   STOP_MUSIC_LABEL: 'Parar música',
