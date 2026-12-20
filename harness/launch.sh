@@ -105,7 +105,9 @@ if [ "$CHAT" -eq 1 ]; then
   export PIXELFORGE_CHAT_RUN="$RUN"
   export PIXELFORGE_CHAT_STATE="$RUN_ROOT/.chat/$NAME"
   export PIXELFORGE_STUDIO_TOOLS="$STUDIO_TOOLS"
-  exec node "$SCRIPT_DIR/chat/bridge.mjs"
+  # The bridge reads the piece files with the repo's TypeScript parsers, so Node registers the same resolve
+  # hooks `pf` uses before it loads the bridge (static imports run before any registration inside the file).
+  exec node --import "$REPO/scripts/pf/register-hooks.mjs" "$SCRIPT_DIR/chat/bridge.mjs"
 fi
 
 # shellcheck disable=SC2086
