@@ -93,6 +93,32 @@ function buildSynthChain(
   return { source, lastNode: masterGainNode }
 }
 
+/**
+ * Plays one synth recipe on any audio context, into `destination` (default: the context's output), starting at
+ * `startTime` (default: now). The game plays its effects this way on Phaser's own context; the sound editor's
+ * `AudioEngine.playSynth` is the same graph routed through its analyser. The nodes free themselves when the sound ends.
+ */
+export function playSynthOn(
+  context: BaseAudioContext,
+  params: SynthParameters,
+  destination: AudioNode = context.destination,
+  startTime: number = context.currentTime,
+  duration?: number
+): AudioScheduledSourceNode {
+  const actualDuration = duration ?? calculateDefaultDuration(params)
+  const { source, lastNode } = buildSynthChain(context, params, actualDuration, startTime)
+
+  lastNode.connect(destination)
+  source.start(startTime)
+  source.stop(startTime + actualDuration)
+
+  source.onended = () => {
+    source.disconnect()
+    lastNode.disconnect()
+  }
+  return source
+}
+
 export class AudioEngine {
   private context: AudioContext | null = null
   private analyserNode: AnalyserNode | null = null
@@ -133,21 +159,12 @@ export class AudioEngine {
     this.stopSynth()
 
     const ctx = this.getContext()
-    const actualDuration = duration ?? calculateDefaultDuration(params)
-    const startTime = ctx.currentTime
-
-    const { source, lastNode } = buildSynthChain(ctx, params, actualDuration, startTime)
-    const analyser = this.getAnalyserNode()
-
-    lastNode.connect(analyser)
-
+    const source = playSynthOn(ctx, params, this.getAnalyserNode(), ctx.currentTime, duration)
     this.currentSource = source
-    source.start(startTime)
-    source.stop(startTime + actualDuration)
 
-    source.onended = () => {
-      source.disconnect()
-      lastNode.disconnect()
+    const release = source.onended
+    source.onended = (event) => {
+      release?.call(source, event)
       if (this.currentSource === source) {
         this.currentSource = null
       }
