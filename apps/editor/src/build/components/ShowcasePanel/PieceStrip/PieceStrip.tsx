@@ -1,13 +1,19 @@
+import { DraftTab } from './DraftTab/DraftTab'
 import { PieceTab } from './PieceTab/PieceTab'
 import { usePieceStrip } from './usePieceStrip.hook'
 import { FOCUS_RING } from '@/constants/focus-ring'
-import { fillTemplate, kindLabel } from '@/build/showcase/showcase-view'
+import { kindLabel } from '@/build/showcase/showcase-view'
 import { SHOWCASE_COPY } from '@/constants/showcase-copy'
+import type { DraftPiece } from '@/build/showcase/draft-pieces'
+import type { PieceKind } from '@/build/types/studio-assets.types'
 import type { PieceSummary } from '@/types/studio-chat.types'
 
 interface PieceStripProps {
   pieces: PieceSummary[]
-  selected: PieceSummary
+  /** Pieces the studio wants to draw that have no sealed version yet: they sit after the real tabs. */
+  drafts: DraftPiece[]
+  /** The tab on screen: a sealed piece or a draft. */
+  selected: { piece: string; title: string; kind: PieceKind }
   /** Pieces whose drawing failed: they wear the "Fallida" chip. */
   failedPieces: string[]
   onSelect: (piece: string) => void
@@ -16,8 +22,8 @@ interface PieceStripProps {
 const PENDING_PILL = `inline-flex h-9 items-center gap-2 rounded-full border border-accent/40 bg-accent/10 px-3.5 text-ui text-accent hover:bg-accent/20 @lg:h-8 ${FOCUS_RING.SURFACE}`
 
 /** The piece's name, how many wait on him, and every piece as a tab with its real art and a status chip. */
-export function PieceStrip({ pieces, selected, failedPieces, onSelect }: PieceStripProps) {
-  const strip = usePieceStrip({ pieces, selected: selected.piece, failedPieces, onSelect })
+export function PieceStrip({ pieces, drafts, selected, failedPieces, onSelect }: PieceStripProps) {
+  const strip = usePieceStrip({ pieces, drafts, selected: selected.piece, failedPieces, onSelect })
 
   return (
     <div className="shrink-0 border-b border-line bg-raised">
@@ -29,7 +35,7 @@ export function PieceStrip({ pieces, selected, failedPieces, onSelect }: PieceSt
         {strip.pending > 0 && (
           <button type="button" onClick={strip.handleGoToPending} aria-label={SHOWCASE_COPY.PENDING_PILL_ARIA} className={PENDING_PILL}>
             <span className="size-2 rounded-full bg-accent" aria-hidden />
-            {fillTemplate(SHOWCASE_COPY.PENDING_PILL, { n: strip.pending })}
+            {strip.pendingLabel}
           </button>
         )}
       </div>
@@ -38,10 +44,13 @@ export function PieceStrip({ pieces, selected, failedPieces, onSelect }: PieceSt
         role="tablist"
         aria-label={SHOWCASE_COPY.PIECES_LABEL}
         onKeyDown={strip.handleKeyDown}
-        className="flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-3.5 [scrollbar-width:none] @lg:grid @lg:grid-cols-5 @lg:overflow-visible"
+        className="flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-3.5 [scrollbar-width:none] @4xl:grid @4xl:grid-cols-5 @4xl:overflow-visible"
       >
         {pieces.map((piece) => (
           <PieceTab key={piece.piece} piece={piece} chip={strip.chipOf(piece)} isSelected={piece.piece === selected.piece} onSelect={onSelect} />
+        ))}
+        {drafts.map((draft) => (
+          <DraftTab key={draft.piece} draft={draft} isSelected={draft.piece === selected.piece} onSelect={onSelect} />
         ))}
       </div>
     </div>

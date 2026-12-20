@@ -3,7 +3,8 @@ import { formatUsd } from './spend-view'
 import { fillTemplate, versionPill } from './showcase-view'
 import type { PieceSummary } from '@/types/studio-chat.types'
 
-export type BarState = 'pending' | 'approved' | 'changes' | 'tampered'
+/** `replaced`: an older version he asked changes on, after the new one came back. */
+export type BarState = 'pending' | 'approved' | 'changes' | 'replaced' | 'tampered'
 export type BarDot = 'accent' | 'success' | 'warning' | 'danger'
 export type BarPrimaryKind = 'approve' | 'next' | 'draw_real'
 
@@ -29,18 +30,18 @@ interface BarViewInput {
   costUsd: number | null
 }
 
-const DOTS: Record<BarState, BarDot> = { pending: 'accent', approved: 'success', changes: 'warning', tampered: 'danger' }
+const DOTS: Record<BarState, BarDot> = { pending: 'accent', approved: 'success', changes: 'warning', replaced: 'accent', tampered: 'danger' }
 
 function stateOf(piece: PieceSummary, version: number): BarState {
   const pill = versionPill(piece, version)
   if (pill === 'tampered') return 'tampered'
   if (pill === 'approved') return 'approved'
-  if (pill === 'changes') return 'changes'
+  if (pill === 'changes') return version < piece.latestVersion ? 'replaced' : 'changes'
   return 'pending'
 }
 
 function primaryOf(state: BarState, isSketch: boolean, nextTitle: string | null): BarView['primary'] {
-  if (state === 'tampered') return null
+  if (state === 'tampered' || state === 'replaced') return null
   if (state === 'pending') {
     return isSketch
       ? { kind: 'draw_real', label: SHOWCASE_COPY.DRAW_FOR_REAL }

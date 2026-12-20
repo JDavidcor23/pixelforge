@@ -6,6 +6,7 @@ import type {
   GENERATOR_PROVIDERS,
   PIECE_AUTHORS,
   PIECE_KINDS,
+  SPEND_OUTCOMES,
   PIECE_STATUSES,
   SFX_EVENTS,
   SONG_CHANNEL_NAMES,
@@ -24,6 +25,7 @@ export type ThemeLayerDepth = (typeof THEME_LAYER_DEPTHS)[number]
 export type ThemeLayerFile = (typeof THEME_LAYER_FILES)[number]
 export type PieceAuthor = (typeof PIECE_AUTHORS)[number]
 export type ApprovalAction = (typeof APPROVAL_ACTIONS)[number]
+export type SpendOutcome = (typeof SPEND_OUTCOMES)[number]
 export type PieceStatus = (typeof PIECE_STATUSES)[number]
 export type SongChannelName = (typeof SONG_CHANNEL_NAMES)[number]
 

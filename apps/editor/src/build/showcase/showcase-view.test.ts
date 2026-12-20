@@ -8,6 +8,7 @@ import {
   canHandEdit,
   handEditHref,
   resolvePanelView,
+  versionChoices,
   fillTemplate,
   kindLabel,
   nextTabIndex,
@@ -210,5 +211,38 @@ describe('resolvePanelView', () => {
 
   it('keeps showing the pieces already loaded when the stream drops', () => {
     expect(resolvePanelView('ready', 2)).toBe('ready')
+  })
+
+  it('is never empty while a piece waits to be drawn, even with nothing sealed yet', () => {
+    expect(resolvePanelView('ready', 0, 1)).toBe('ready')
+    expect(resolvePanelView('ready', 0, 0)).toBe('empty')
+    expect(resolvePanelView('connecting', 0, 1)).toBe('loading')
+  })
+})
+
+describe('versionChoices', () => {
+  const pairs = (versions: number[], selected: number) => versionChoices(versions, selected).map((choice) => [choice.version, choice.label])
+
+  it('offers the newest version and the one before it, by name and never by number', () => {
+    expect(pairs([4, 2], 4)).toEqual([
+      [2, 'Anterior'],
+      [4, 'Nueva'],
+    ])
+    expect(pairs([1, 2, 3], 3)).toEqual([
+      [2, 'Anterior'],
+      [3, 'Nueva'],
+    ])
+  })
+
+  it('keeps an older version he is looking at as the one before the newest', () => {
+    expect(pairs([1, 2, 3], 1)).toEqual([
+      [1, 'Anterior'],
+      [3, 'Nueva'],
+    ])
+  })
+
+  it('has a single choice for a piece with one version, and no digit in any label', () => {
+    expect(pairs([5], 5)).toEqual([[5, 'Nueva']])
+    expect(versionChoices([2, 7], 7).every((choice) => !/\d/.test(choice.label + choice.ariaLabel))).toBe(true)
   })
 })

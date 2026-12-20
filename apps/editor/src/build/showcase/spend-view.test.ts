@@ -35,7 +35,7 @@ describe('spendCardView', () => {
   it('the quote: what it costs and what is left, with Sí, dibújalo and Ahora no', () => {
     expect(spendCardView(quoted(), IDLE, 0.5)).toMatchObject({
       phase: 'quote',
-      label: 'Dibujando con el generador de imágenes',
+      label: '¿Lo dibujo con el generador de imágenes?',
       line: 'Costará unos 0,20 dólares. Te quedan 4,64 dólares.',
       progress: null,
       canApprove: true,

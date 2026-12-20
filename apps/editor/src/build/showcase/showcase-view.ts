@@ -82,6 +82,26 @@ export function versionPill(piece: PieceSummary, version: number): VersionPill {
   return 'pending'
 }
 
+export interface VersionChoice {
+  version: number
+  label: string
+  ariaLabel: string
+}
+
+/**
+ * The bar's version switch: the newest version and the one before it (or the older one he is looking at), named
+ * "Anterior" and "Nueva", never by number. A piece with one version has a single choice, so the switch hides.
+ */
+export function versionChoices(versions: readonly number[], selected: number): VersionChoice[] {
+  const sorted = [...versions].sort((a, b) => a - b)
+  const newest = sorted.at(-1)
+  if (newest === undefined) return []
+  const newestChoice = { version: newest, label: SHOWCASE_COPY.VERSION_NEWEST, ariaLabel: SHOWCASE_COPY.VERSION_NEWEST_ARIA }
+  const previous = selected !== newest && sorted.includes(selected) ? selected : sorted.at(-2)
+  if (previous === undefined) return [newestChoice]
+  return [{ version: previous, label: SHOWCASE_COPY.VERSION_PREVIOUS, ariaLabel: SHOWCASE_COPY.VERSION_PREVIOUS_ARIA }, newestChoice]
+}
+
 /** Only the newest sealed version is decided on (the bridge answers 409 otherwise); a tampered one never is. */
 export function approvalAvailability(piece: PieceSummary, version: number): ApprovalAvailability {
   const status = statusOf(piece, version)
@@ -111,9 +131,9 @@ export function approvalErrorCopy(error: ApprovalBarError | null): string | null
 
 export type PanelView = 'loading' | 'offline' | 'empty' | 'ready'
 
-/** Which of the panel's four faces to show; pieces already loaded stay on screen when the stream drops. */
-export function resolvePanelView(view: ChatView, pieceCount: number): PanelView {
+/** Which of the panel's four faces to show; pieces already loaded stay on screen when the stream drops. A piece waiting to be drawn is something to show too. */
+export function resolvePanelView(view: ChatView, pieceCount: number, draftCount = 0): PanelView {
   if (view === 'connecting') return 'loading'
   if (view === 'offline') return 'offline'
-  return pieceCount === 0 ? 'empty' : 'ready'
+  return pieceCount + draftCount === 0 ? 'empty' : 'ready'
 }

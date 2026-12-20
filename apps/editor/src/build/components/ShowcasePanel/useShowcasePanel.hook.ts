@@ -4,6 +4,7 @@ import { useShowcase } from './useShowcase.hook'
 import { useShowcasePiece } from './useShowcasePiece.hook'
 import { createApprovalBarController } from '@/build/showcase/approval-bar.controller'
 import { barView, stageOverlay } from '@/build/showcase/bar-view'
+import { draftPieces } from '@/build/showcase/draft-pieces'
 import { entryForPiece } from '@/build/showcase/spend-state'
 import { createSpendController } from '@/build/showcase/spend.controller'
 import { handEditHref, orderPieces, resolvePanelView, resolveShownVersion } from '@/build/showcase/showcase-view'
@@ -14,6 +15,7 @@ import { studioBridgeService } from '@/services/studio-bridge.service'
 export function useShowcasePanel() {
   const { view, pieces, spend, refresh, focus, dismissHeld } = useShowcase()
   const ordered = orderPieces(pieces)
+  const drafts = draftPieces(pieces, spend)
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [chosen, setChosen] = useState<{ piece: string; version: number } | null>(null)
@@ -30,7 +32,11 @@ export function useShowcasePanel() {
     setIsStaleNotice(false)
   }
 
-  const piece = ordered.find((entry) => entry.piece === selectedId) ?? ordered[0] ?? null
+  // A sealed piece, or else a piece not drawn yet (it has a quote but no version); the first tab when nothing matches.
+  const selectedPiece = ordered.find((entry) => entry.piece === selectedId)
+  const selectedDraft = selectedPiece === undefined ? drafts.find((entry) => entry.piece === selectedId) : undefined
+  const piece = selectedPiece ?? (selectedDraft === undefined ? (ordered[0] ?? null) : null)
+  const draft = selectedDraft ?? (piece === null ? (drafts[0] ?? null) : null)
   const chosenVersion = chosen !== null && chosen.piece === piece?.piece ? chosen.version : null
   const version = piece === null ? null : resolveShownVersion(piece, chosenVersion)
   const { state, reload } = useShowcasePiece(piece, version)
@@ -57,12 +63,17 @@ export function useShowcasePanel() {
     }),
   )
 
-  const pieceId = piece?.piece ?? null
+  const pieceId = piece?.piece ?? draft?.piece ?? null
   const quotedEntry = pieceId === null ? null : entryForPiece(spend, pieceId)
   const quoteHash = quotedEntry?.request?.requestHash ?? null
   const spendAnswer = useSyncExternalStore(spendController.subscribe, spendController.getState)
   // He said "Ahora no": the card goes away and the bar is back.
   const spendEntry = spendAnswer.status === 'done' && spendAnswer.decision === 'decline' ? null : quotedEntry
+  // A piece not drawn yet has no card to go back to after "Ahora no": /state no longer lists its quote.
+  const hasDeclinedDraft = draft !== null && spendAnswer.status === 'done' && spendAnswer.decision === 'decline'
+  useEffect(() => {
+    if (hasDeclinedDraft) void refresh()
+  }, [hasDeclinedDraft, refresh])
   useEffect(() => {
     controller.reset()
   }, [controller, pieceId, version])
@@ -97,8 +108,11 @@ export function useShowcasePanel() {
       : stageOverlay({ barState: bar.state, spendPhase: spendEntry?.phase ?? null, note: requested?.piece === pieceId ? requested.note : null })
 
   return {
-    panelView: resolvePanelView(view, pieces.length),
+    panelView: resolvePanelView(view, pieces.length, drafts.length),
     pieces: ordered,
+    drafts,
+    draft,
+    current: piece === null ? (draft === null ? null : { piece: draft.piece, title: draft.title, kind: draft.kind }) : { piece: piece.piece, title: piece.title, kind: piece.kind },
     piece,
     version,
     loadState: state,

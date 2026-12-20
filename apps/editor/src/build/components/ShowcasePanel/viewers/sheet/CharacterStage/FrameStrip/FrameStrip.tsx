@@ -1,10 +1,9 @@
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
 
 import { FrameCell } from './FrameCell'
-import { fillTemplate } from '@/build/showcase/showcase-view'
 import { FOCUS_RING } from '@/constants/focus-ring'
 import { SHOWCASE_COPY } from '@/constants/showcase-copy'
-import type { FrameCell as FrameCellData } from '@/build/showcase/frame-strip'
+import { framesLabel, type FrameCell as FrameCellData } from '@/build/showcase/frame-strip'
 import type { useSheetPlayer } from '../../useSheetPlayer.hook'
 
 interface FrameStripProps {
@@ -22,7 +21,7 @@ export function FrameStrip({ cells, image, player }: FrameStripProps) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <p className="font-mono text-3xs uppercase tracking-widest text-subtle">{fillTemplate(SHOWCASE_COPY.FRAMES_LABEL, { motion: player.motion })}</p>
+        <p className="font-mono text-3xs uppercase tracking-widest text-subtle">{framesLabel(player.motion)}</p>
         <div className="flex items-center">
           <button type="button" onClick={() => player.step(-1)} aria-label={SHOWCASE_COPY.FRAME_PREV} title={SHOWCASE_COPY.FRAME_PREV} className={STEP}>
             <ChevronLeft className="size-4" aria-hidden />

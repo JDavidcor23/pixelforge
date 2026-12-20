@@ -43,7 +43,7 @@ describe('barView', () => {
       state: 'approved',
       dot: 'success',
       label: 'Aprobada',
-      line: 'Ya está en tu juego. Puedes cambiarla cuando quieras.',
+      line: 'El estudio la usa en su próximo paso: escríbele para seguir.',
       primary: { kind: 'next', label: 'Ver la siguiente: El bosque' },
       isAllDone: false,
     })
@@ -54,6 +54,20 @@ describe('barView', () => {
 
     expect(view.primary).toBeNull()
     expect(view.isAllDone).toBe(true)
+  })
+
+  it('an older version whose changes already came back: says the new version is ready, never that the studio is still working', () => {
+    const view = barView({ ...base, piece: piece(['changes_requested', 'proposed']), version: 1 })
+
+    expect(view).toMatchObject({
+      state: 'replaced',
+      dot: 'accent',
+      label: 'Ya está la versión nueva',
+      line: 'Estás viendo la anterior: toca Nueva para verla.',
+      primary: null,
+      isAllDone: false,
+    })
+    expect(stageOverlay({ barState: view.state, spendPhase: null, note: 'más oscuro' }).isDimmed).toBe(false)
   })
 
   it('changes asked: the studio is working, the primary moves on to the next piece', () => {

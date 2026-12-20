@@ -1,5 +1,6 @@
 import { ApprovalBar } from './ApprovalBar/ApprovalBar'
 import { PieceStrip } from './PieceStrip/PieceStrip'
+import { DraftStage } from './DraftStage/DraftStage'
 import { ShowcaseEmptyState } from './ShowcaseEmptyState/ShowcaseEmptyState'
 import { ShowcaseStaleBanner } from './ShowcaseStaleBanner/ShowcaseStaleBanner'
 import { SpendCard } from './SpendCard/SpendCard'
@@ -29,11 +30,17 @@ export function ShowcasePanel({ isVisible }: ShowcasePanelProps) {
       inert={!isVisible}
       className={`${LAYER} ${isVisible ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'}`}
     >
-      {panel.panelView !== 'ready' || piece === null || version === null || panel.bar === null ? (
+      {panel.panelView === 'ready' && panel.current !== null && panel.draft !== null ? (
+        <>
+          <PieceStrip pieces={panel.pieces} drafts={panel.drafts} selected={panel.current} failedPieces={panel.failedPieces} onSelect={panel.selectPiece} />
+          <DraftStage entry={panel.draft} />
+          {panel.spendEntry !== null && <SpendCard entry={panel.spendEntry} controller={panel.spendController} spentUsd={panel.spentUsd} />}
+        </>
+      ) : panel.panelView !== 'ready' || piece === null || version === null || panel.bar === null || panel.current === null ? (
         <ShowcaseEmptyState view={panel.panelView} />
       ) : (
         <>
-          <PieceStrip pieces={panel.pieces} selected={piece} failedPieces={panel.failedPieces} onSelect={panel.selectPiece} />
+          <PieceStrip pieces={panel.pieces} drafts={panel.drafts} selected={panel.current} failedPieces={panel.failedPieces} onSelect={panel.selectPiece} />
           {panel.isStaleNotice && <ShowcaseStaleBanner />}
           <ViewerHost
             piece={piece}

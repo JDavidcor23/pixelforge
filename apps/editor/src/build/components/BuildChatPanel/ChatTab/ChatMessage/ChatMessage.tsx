@@ -9,7 +9,7 @@ import type { StudioChatMessage } from '@/types/studio-chat.types'
 function ChatMessageView({ message }: { message: StudioChatMessage }) {
   if (message.role === 'owner') {
     return (
-      <article className="max-w-xs self-end whitespace-pre-wrap break-words rounded-lg bg-hover px-3 py-2 text-ui text-ink">
+      <article className="relative max-w-xs self-end whitespace-pre-wrap break-words rounded-lg bg-hover px-3 py-2 text-ui text-ink">
         <span className="sr-only">{BUILD_SCREEN_COPY.CHAT_ROLE_OWNER}</span>
         {message.text}
       </article>

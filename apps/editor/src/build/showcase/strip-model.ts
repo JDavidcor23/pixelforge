@@ -1,3 +1,6 @@
+import { fillTemplate } from './showcase-view'
+import { SHOWCASE_COPY } from '@/constants/showcase-copy'
+import type { DraftPiece } from './draft-pieces'
 import type { PieceSummary } from '@/types/studio-chat.types'
 
 /** The chip a piece wears in the strip: its words are in `CHIP_COPY`, the dot's color is chosen by the tab. */
@@ -17,13 +20,23 @@ function waitsOnOwner(piece: PieceSummary): boolean {
   return pieceChip(piece) === 'new'
 }
 
-/** How many pieces wait on the owner. The pill draws nothing at zero. */
-export function pendingCount(pieces: PieceSummary[]): number {
-  return pieces.filter(waitsOnOwner).length
+/** A piece not drawn yet: it waits on him only while its quote is unanswered. */
+type PendingDraft = Pick<DraftPiece, 'piece' | 'phase'>
+
+const draftWaits = (draft: PendingDraft) => draft.phase === 'quoted'
+
+/** How many pieces wait on the owner (sealed ones, and quotes to answer). The pill draws nothing at zero. */
+export function pendingCount(pieces: PieceSummary[], drafts: PendingDraft[] = []): number {
+  return pieces.filter(waitsOnOwner).length + drafts.filter(draftWaits).length
 }
 
-export function firstPendingId(pieces: PieceSummary[]): string | null {
-  return pieces.find(waitsOnOwner)?.piece ?? null
+/** The pill's words for `n` pieces waiting on him, singular for one. */
+export function pendingPillLabel(n: number): string {
+  return fillTemplate(n === 1 ? SHOWCASE_COPY.PENDING_PILL_ONE : SHOWCASE_COPY.PENDING_PILL, { n })
+}
+
+export function firstPendingId(pieces: PieceSummary[], drafts: PendingDraft[] = []): string | null {
+  return pieces.find(waitsOnOwner)?.piece ?? drafts.find(draftWaits)?.piece ?? null
 }
 
 /** The next piece that waits on him, looking after the current one first and then from the start; never the current one. */

@@ -8,9 +8,9 @@ interface VersionToggleProps {
   onSelect: (version: number) => void
 }
 
-/** v1 / v2: real radio inputs, so the arrows and the screen reader work as they do everywhere. */
+/** Anterior / Nueva: real radio inputs, so the arrows and the screen reader work as they do everywhere. */
 export function VersionToggle({ piece, selected, onSelect }: VersionToggleProps) {
-  const { groupName, options } = useVersionToggle(piece)
+  const { groupName, options } = useVersionToggle(piece, selected)
   if (options.length < 2) return null
 
   return (
@@ -25,7 +25,7 @@ export function VersionToggle({ piece, selected, onSelect }: VersionToggleProps)
             aria-label={option.ariaLabel}
             className="peer sr-only"
           />
-          <span className="flex h-7 items-center rounded-lg px-2 font-mono text-2xs text-muted hover:text-ink peer-checked:bg-hover peer-checked:font-semibold peer-checked:text-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
+          <span className="flex h-7 items-center rounded-lg px-2 text-2xs text-muted hover:text-ink peer-checked:bg-hover peer-checked:font-semibold peer-checked:text-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
             {option.label}
           </span>
         </label>

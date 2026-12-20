@@ -71,6 +71,9 @@ export const PIECE_AUTHORS = ['studio', 'owner', 'provider'] as const
 /** `approve_spend` and `decline_spend` record the owner's answer to a cost quote; they never change a version's status. */
 export const APPROVAL_ACTIONS = ['approve', 'request_changes', 'owner_edit', 'approve_spend', 'decline_spend'] as const
 
+/** How a drawing the owner paid for ended, so its chat line says "drawn" or "stopped" instead of repeating the approval. */
+export const SPEND_OUTCOMES = ['drawn', 'stopped'] as const
+
 /** Who made the art of a version: a real provider, or Claude's own pixel grids (a labeled sketch). */
 export const GENERATOR_PROVIDERS = ['pixellab', 'sketch'] as const
 export const GENERATOR_NOTE_MAX_CHARS = 200

@@ -20,8 +20,11 @@ const MARKERS: ReadonlyArray<{ open: string; mark: Exclude<InlineMark, 'plain'> 
   { open: '`', mark: 'code' },
 ]
 
+/** A markdown heading line (`## Title`): the studio writes them, the chat shows the title in bold. */
+const HEADING_LINE = /^#{1,6} +(.+)/
+
 /**
- * Splits text on `**bold**` and `` `code` `` marks. A mark with no closing partner, or with nothing
+ * Splits text on `**bold**` and `` `code` `` marks, and shows a heading line as bold. A mark with no closing partner, or with nothing
  * inside, stays plain text. Marks do not nest: a code span keeps `**` literal and vice versa.
  */
 export function splitInlineMarks(text: string): InlineSegment[] {
@@ -35,6 +38,17 @@ export function splitInlineMarks(text: string): InlineSegment[] {
   }
 
   while (index < text.length) {
+    if (index === 0 || text[index - 1] === '\n') {
+      const lineEnd = text.indexOf('\n', index)
+      const line = text.slice(index, lineEnd === -1 ? text.length : lineEnd)
+      const heading = HEADING_LINE.exec(line)
+      if (heading) {
+        pushPlain()
+        segments.push({ text: heading[1].split('**').join('').trim(), mark: 'strong' })
+        index += line.length
+        continue
+      }
+    }
     const marker = MARKERS.find(({ open }) => text.startsWith(open, index))
     const close = marker ? text.indexOf(marker.open, index + marker.open.length) : -1
 

@@ -1,7 +1,7 @@
 import { parsePieceId } from '@/build/assets/piece-id'
 import { fillTemplate } from '@/build/showcase/showcase-view'
-import { SHOWCASE_COPY } from '@/constants/showcase-copy'
-import type { ApprovalAction } from '@/build/types/studio-assets.types'
+import { KIND_NOUN, SHOWCASE_COPY } from '@/constants/showcase-copy'
+import type { ApprovalAction, SpendOutcome } from '@/build/types/studio-assets.types'
 import type { StudioMessageMeta } from '@/types/studio-chat.types'
 
 export interface ChatEventLine {
@@ -18,9 +18,18 @@ const EVENT_TEMPLATES: Record<ApprovalAction, { template: string; tone: ChatEven
   decline_spend: { template: SHOWCASE_COPY.EVENT_SPEND_DECLINED, tone: 'accent' },
 }
 
-/** The line of an `event` message, written in Spanish from `meta` alone: no free text from the studio ever reaches it. */
-export function formatChatEvent({ piece, version, action }: StudioMessageMeta): ChatEventLine {
-  const { template, tone } = EVENT_TEMPLATES[action]
-  const title = parsePieceId(piece)?.id ?? piece
-  return { text: fillTemplate(template, { title, n: version }), tone }
+const OUTCOME_TEMPLATES: Record<SpendOutcome, { template: string; tone: ChatEventLine['tone'] }> = {
+  drawn: { template: SHOWCASE_COPY.EVENT_SPEND_DRAWN, tone: 'success' },
+  stopped: { template: SHOWCASE_COPY.EVENT_SPEND_STOPPED, tone: 'accent' },
+}
+
+/**
+ * The line of an `event` message, written in Spanish from `meta` alone: no free text from the studio ever reaches it.
+ * The piece is named by what it is ("el personaje"), never by its id or version number.
+ */
+export function formatChatEvent({ piece, action, outcome }: StudioMessageMeta): ChatEventLine {
+  const { template, tone } = outcome === undefined ? EVENT_TEMPLATES[action] : OUTCOME_TEMPLATES[outcome]
+  const ref = parsePieceId(piece)
+  const title = ref === null ? piece : KIND_NOUN[ref.kind]
+  return { text: fillTemplate(template, { title }), tone }
 }

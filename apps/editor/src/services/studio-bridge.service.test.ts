@@ -87,6 +87,17 @@ describe('parseBridgeEvent (pipeline events)', () => {
     expect(parseBridgeEvent(JSON.stringify({ type: 'message', message }))).toEqual({ type: 'message', message })
   })
 
+  it('keeps how a drawing ended, and drops an outcome it does not know', () => {
+    const drawn = { id: 'e2', role: 'event', text: '', ts: 5, meta: { piece: 'character/hero', version: 2, action: 'approve_spend', outcome: 'drawn' } }
+    const odd = { ...drawn, meta: { ...drawn.meta, outcome: 'exploded' } }
+
+    expect(parseBridgeEvent(JSON.stringify({ type: 'message', message: drawn }))).toEqual({ type: 'message', message: drawn })
+    expect(parseBridgeEvent(JSON.stringify({ type: 'message', message: odd }))).toEqual({
+      type: 'message',
+      message: { ...drawn, meta: { piece: 'character/hero', version: 2, action: 'approve_spend' } },
+    })
+  })
+
   it.each([
     ['an unknown reason', { type: 'showcase', reason: 'rejected', piece: SHOWCASE_PIECE }],
     ['a showcase piece with an unknown kind', { type: 'showcase', reason: 'proposed', piece: { ...SHOWCASE_PIECE, kind: 'level' } }],

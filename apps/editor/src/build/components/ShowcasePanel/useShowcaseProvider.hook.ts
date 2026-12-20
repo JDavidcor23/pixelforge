@@ -8,6 +8,7 @@ import {
   findArrivals,
   INITIAL_ARRIVAL_STATE,
 } from '@/build/showcase/showcase-arrivals'
+import { draftPieces, findDraftArrivals, type DraftPiece } from '@/build/showcase/draft-pieces'
 import { gameBus } from '@/build/game/event-bus'
 import { isStudioBridgeEnabled } from '@/config/env'
 import { SHOWCASE_MODES } from '@/constants/build-screen'
@@ -45,6 +46,20 @@ export function useShowcaseProvider(): ShowcaseContextValue {
     previousPieces.current = pieces
     if (before === null) return
     const arrived = findArrivals(before, pieces)
+    if (arrived.length === 0) return
+    setArrivals((current) => applyArrivals(current, arrived, isNoteDirty.current))
+    if (!isNoteDirty.current && showcaseMode === SHOWCASE_MODES.GAME) openShowcase()
+  }, [view, pieces, spend, showcaseMode, openShowcase])
+
+  // A quote for a piece not drawn yet asks for him like a newly proposed piece does: the same focus, the same opening.
+  const previousDrafts = useRef<DraftPiece[] | null>(null)
+  useEffect(() => {
+    if (view !== 'ready') return
+    const before = previousDrafts.current
+    const drafts = draftPieces(pieces, spend)
+    previousDrafts.current = drafts
+    if (before === null) return
+    const arrived = findDraftArrivals(before, drafts)
     if (arrived.length === 0) return
     setArrivals((current) => applyArrivals(current, arrived, isNoteDirty.current))
     if (!isNoteDirty.current && showcaseMode === SHOWCASE_MODES.GAME) openShowcase()

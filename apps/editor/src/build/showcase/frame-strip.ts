@@ -1,5 +1,6 @@
 import { frameRect } from '@/build/sprites/sheet-frames'
-import { POSE_LABELS } from '@/constants/showcase-copy'
+import { fillTemplate } from './showcase-view'
+import { POSE_LABELS, SHOWCASE_COPY } from '@/constants/showcase-copy'
 import type { AnimatedSheetSpec, FrameRect } from '@/build/types/studio-assets.types'
 
 export interface FrameCell {
@@ -34,4 +35,9 @@ export function poseChips(sheet: AnimatedSheetSpec): PoseChip[] {
   const usual = POSE_ORDER.filter((name) => names.includes(name))
   const others = names.filter((name) => !POSE_ORDER.includes(name))
   return [...usual, ...others].map((motion) => ({ motion, label: POSE_LABELS[motion] ?? motion }))
+}
+
+/** The heading over a pose's frames, with the pose's Spanish name ("Cuadros de Quieto"). */
+export function framesLabel(motion: string): string {
+  return fillTemplate(SHOWCASE_COPY.FRAMES_LABEL, { motion: POSE_LABELS[motion] ?? motion })
 }

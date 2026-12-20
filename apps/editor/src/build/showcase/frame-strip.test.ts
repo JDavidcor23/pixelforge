@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { validCharacterSheet } from '@/build/assets/fixtures'
-import { frameStrip, poseChips } from './frame-strip'
+import { frameStrip, framesLabel, poseChips } from './frame-strip'
 
 describe('frameStrip', () => {
   it('numbers the frames of one motion from 1, with the rectangle of each in the strip', () => {
@@ -32,5 +32,13 @@ describe('poseChips', () => {
     const sheet = validCharacterSheet({ animations: { wave: { from: 0, to: 1, loop: true }, run: { from: 4, to: 9, loop: true } } })
 
     expect(poseChips(sheet).map((chip) => chip.label)).toEqual(['Corre', 'wave'])
+  })
+})
+
+describe('framesLabel', () => {
+  it('names the frames of a pose with its Spanish name, not the motion id', () => {
+    expect(framesLabel('idle')).toBe('Cuadros de Quieto')
+    expect(framesLabel('jump')).toBe('Cuadros de Salta')
+    expect(framesLabel('wave')).toBe('Cuadros de wave')
   })
 })

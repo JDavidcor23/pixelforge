@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { firstPendingId, nextPendingAfter, pendingCount, pieceChip } from './strip-model'
+import { firstPendingId, nextPendingAfter, pendingCount, pendingPillLabel, pieceChip } from './strip-model'
 import type { PieceStatus } from '@/build/types/studio-assets.types'
 import type { PieceSummary } from '@/types/studio-chat.types'
 
@@ -46,6 +46,18 @@ describe('pendingCount and firstPendingId', () => {
     expect(pendingCount([pieces[0], pieces[2]])).toBe(0)
   })
 
+  it('a quote waiting for his answer counts too; a drawing or a failure does not', () => {
+    const drafts = [
+      { piece: 'character/grajo', phase: 'quoted' as const },
+      { piece: 'music/tema', phase: 'drawing' as const },
+      { piece: 'sfx/salto', phase: 'failed' as const },
+    ]
+
+    expect(pendingCount([pieces[0]], drafts)).toBe(1)
+    expect(firstPendingId([pieces[0]], drafts)).toBe('character/grajo')
+    expect(firstPendingId(pieces, drafts)).toBe('character/hero')
+  })
+
   it('finds the first pending piece in the order given', () => {
     expect(firstPendingId(pieces)).toBe('character/hero')
     expect(firstPendingId([pieces[0]])).toBeNull()
@@ -62,5 +74,12 @@ describe('nextPendingAfter', () => {
   it('wraps to an earlier pending piece and is null when none other is pending', () => {
     expect(nextPendingAfter(pieces, 'items/coin')).toBe(pieces[0])
     expect(nextPendingAfter([pieces[0], pieces[1]], 'character/hero')).toBeNull()
+  })
+})
+
+describe('pendingPillLabel', () => {
+  it('speaks of one piece in the singular and of several in the plural', () => {
+    expect(pendingPillLabel(1)).toBe('Te espera 1 por revisar')
+    expect(pendingPillLabel(3)).toBe('Te esperan 3 por revisar')
   })
 })

@@ -37,4 +37,12 @@ describe('splitInlineMarks', () => {
     ])
     expect(splitInlineMarks('')).toEqual([])
   })
+
+  it('shows a markdown heading line as bold text, without its hashes', () => {
+    expect(splitInlineMarks('## Propuesta: Grajo\nUn muchacho')).toEqual([
+      { text: 'Propuesta: Grajo', mark: 'strong' },
+      { text: '\nUn muchacho', mark: 'plain' },
+    ])
+    expect(splitInlineMarks('Paso #2 y ##no es título')).toEqual([{ text: 'Paso #2 y ##no es título', mark: 'plain' }])
+  })
 })

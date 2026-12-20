@@ -8,7 +8,7 @@ const BADGE =
 
 /** "Juego | Presentación": always there, so the owner can go back to the game in one click. */
 export function ModeToggle() {
-  const { isAvailable, tabs, listRef, handleKeyDown, announcement } = useModeToggle()
+  const { isAvailable, tabs, listRef, handleKeyDown, handleClick, announcement } = useModeToggle()
   if (!isAvailable) return null
 
   return (
@@ -28,7 +28,7 @@ export function ModeToggle() {
             aria-selected={tab.isSelected}
             aria-label={tab.ariaLabel}
             tabIndex={tab.isSelected ? 0 : -1}
-            onClick={tab.select}
+            onClick={(event) => handleClick(tab, event)}
             className={TAB}
           >
             {tab.label}

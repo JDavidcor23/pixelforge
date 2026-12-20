@@ -1,7 +1,7 @@
 import { getStudioBridgeUrl } from '@/config/env'
 import { isPieceKind, parsePieceId } from '@/build/assets/piece-id'
 import { STUDIO_BRIDGE_PATHS } from '@/constants/build-screen'
-import { APPROVAL_ACTIONS, CONTENT_HASH_PATTERN, PIECE_AUTHORS, PIECE_STATUSES, STUDIO_ASSET_PATHS, STUDIO_HTTP } from '@/constants/studio-assets'
+import { APPROVAL_ACTIONS, CONTENT_HASH_PATTERN, PIECE_AUTHORS, PIECE_STATUSES, SPEND_OUTCOMES, STUDIO_ASSET_PATHS, STUDIO_HTTP } from '@/constants/studio-assets'
 import type {
   ActionRequest,
   ActionResponse,
@@ -60,10 +60,11 @@ function isPieceId(value: unknown): value is string {
 
 function parseMeta(value: unknown): StudioMessageMeta | null {
   if (!isRecord(value)) return null
-  const { piece, version, action } = value
+  const { piece, version, action, outcome } = value
   const known = APPROVAL_ACTIONS.find((candidate) => candidate === action)
   if (!isPieceId(piece) || !isVersion(version) || known === undefined) return null
-  return { piece, version, action: known }
+  const ended = SPEND_OUTCOMES.find((candidate) => candidate === outcome)
+  return { piece, version, action: known, ...(ended !== undefined && { outcome: ended }) }
 }
 
 export function parseChatMessage(value: unknown): StudioChatMessage | null {

@@ -6,6 +6,7 @@ import type {
   PieceId,
   PieceKind,
   PieceStatus,
+  SpendOutcome,
 } from '@/build/types/studio-assets.types'
 
 /** `event` lines are written by the bridge from structured data ("Aprobaste al héroe (v2)"), never by the studio. */
@@ -18,6 +19,8 @@ export interface StudioMessageMeta {
   piece: PieceId
   version: number
   action: ApprovalAction
+  /** Set only on the line the bridge writes when a paid drawing ends. */
+  outcome?: SpendOutcome
 }
 
 export interface StudioChatMessage {

@@ -19,8 +19,11 @@ export const SHOWCASE_COPY = {
   KIND_MUSIC: 'Música',
   KIND_SFX: 'Sonidos',
   VERSION_LABEL: 'Versión',
-  VERSION_ARIA: 'Versión {n}',
-  VERSION_ITEM: 'v{n}',
+  /** The two versions the bar compares, named: he never sees a version number. */
+  VERSION_PREVIOUS: 'Anterior',
+  VERSION_NEWEST: 'Nueva',
+  VERSION_PREVIOUS_ARIA: 'Versión anterior',
+  VERSION_NEWEST_ARIA: 'Versión nueva',
   FRAME_PREV: 'Cuadro anterior',
   FRAME_NEXT: 'Cuadro siguiente',
   FRAME_COUNTER: '{n}/{total}',
@@ -42,11 +45,14 @@ export const SHOWCASE_COPY = {
   STALE_BANNER: 'Hay una versión nueva. La mostramos.',
   ERROR_ACTION: 'No se pudo enviar. Inténtalo otra vez.',
   ERROR_TAMPERED: 'Esta versión cambió. Pide una nueva al estudio.',
-  EVENT_APPROVED: 'Aprobaste {title} (v{n})',
-  EVENT_CHANGES: 'Pediste cambios en {title} (v{n})',
-  EVENT_EDITED: 'Editaste {title} a mano (v{n})',
-  EVENT_SPEND_APPROVED: 'Aprobaste el gasto para dibujar {title} (v{n})',
-  EVENT_SPEND_DECLINED: 'Dijiste que no al gasto para dibujar {title} (v{n})',
+  EVENT_APPROVED: 'Aprobaste {title}',
+  EVENT_CHANGES: 'Pediste cambios en {title}',
+  EVENT_EDITED: 'Editaste {title} a mano',
+  EVENT_SPEND_APPROVED: 'Aprobaste el gasto para dibujar {title}',
+  EVENT_SPEND_DECLINED: 'Dijiste que no al gasto para dibujar {title}',
+  EVENT_SPEND_DRAWN: 'Ya está el dibujo de {title}',
+  EVENT_SPEND_STOPPED: 'No se pudo dibujar {title}',
+  PENDING_PILL_ONE: 'Te espera {n} por revisar',
   PENDING_PILL: 'Te esperan {n} por revisar',
   PENDING_PILL_ARIA: 'Ir a la primera pieza por revisar',
   SKETCH_TAG: 'Boceto',
@@ -74,6 +80,29 @@ export const SHOWCASE_COPY = {
   WAVE_ARIA: 'La forma del sonido de {title}',
   SFX_WHEN: 'Cuándo suena',
   SFX_LISTEN: 'Escuchar',
+  PLAN_TITLE: 'Esto es lo que voy a dibujar',
+  PLAN_HINT: 'Revisa los pasos y el costo antes de empezar.',
+  PLAN_STEPS_LABEL: 'Pasos del dibujo',
+  PLAN_TOTAL: 'Total',
+  PLAN_TOTAL_NOTE: 'Es lo que costará en total.',
+  PLAN_COST: '{usd} dólares',
+  PLAN_COST_SHOWN: '${usd}',
+  PLAN_STEP_DONE: 'Listo',
+  PLAN_STEP_CURRENT: 'Dibujando ahora',
+  PLAN_STEP_PENDING: 'Pendiente',
+  PLAN_DRAWING_NO_QUOTE: 'Dibujando…',
+} as const
+
+/** How the plan writes a price: a step can cost a fraction of a cent, so every amount shows the same three decimals. */
+export const PLAN_FORMAT = {
+  USD_DECIMALS: 3,
+} as const
+
+/** The three words a piece that is not drawn yet wears in the strip (apart from `CHIP_COPY`: its `failed` is "Fallida"). */
+export const DRAFT_CHIP_COPY = {
+  quoted: 'Por dibujar',
+  drawing: 'Dibujando',
+  failed: 'No se pudo dibujar',
 } as const
 
 /** The four chips of a piece in the strip (text and a dot, never color alone). */
@@ -87,14 +116,15 @@ export const CHIP_COPY = {
 /** The pinned bar, one entry per state: the label, the line under it and (when it has one) the primary. */
 export const BAR_COPY = {
   pending: { label: 'El estudio espera tu respuesta', line: 'Mírala con calma y dime qué opinas.', primary: 'Me gusta' },
-  approved: { label: 'Aprobada', line: 'Ya está en tu juego. Puedes cambiarla cuando quieras.' },
+  approved: { label: 'Aprobada', line: 'El estudio la usa en su próximo paso: escríbele para seguir.' },
   changes: { label: 'El estudio está haciendo tus cambios', line: 'Te aviso en cuanto esté lista la nueva versión.' },
+  replaced: { label: 'Ya está la versión nueva', line: 'Estás viendo la anterior: toca Nueva para verla.' },
   tampered: { label: 'Modificada', line: 'Esta versión cambió. Pide una nueva al estudio.' },
 } as const
 
 /** The spend card: asking the owner before a provider draws, drawing, and failing. */
 export const SPEND_COPY = {
-  QUOTE_LABEL: 'Dibujando con el generador de imágenes',
+  QUOTE_LABEL: '¿Lo dibujo con el generador de imágenes?',
   QUOTE_LINE: 'Costará unos {usd} dólares. Te quedan {balance}.',
   QUOTE_LINE_NO_BALANCE: 'Costará unos {usd} dólares. No pude revisar cuánto saldo te queda.',
   APPROVE: 'Sí, dibújalo',
@@ -144,4 +174,14 @@ export const PART_LABELS = {
   spikes: 'Pinchos',
   goal: 'Meta',
   background: 'Fondo',
+} as const
+
+/** A piece as the chat's event lines name it, with its article: never a version number or an id he did not pick. */
+export const KIND_NOUN = {
+  story: 'la historia',
+  character: 'el personaje',
+  items: 'los objetos',
+  theme: 'el mundo',
+  music: 'la música',
+  sfx: 'el sonido',
 } as const
