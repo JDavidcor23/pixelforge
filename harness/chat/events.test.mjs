@@ -80,6 +80,16 @@ describe('the showcase marker of pf propose', () => {
     }
   })
 
+  it('reads a spend marker (what `pf quote` prints) as a spend hint, not as a showcase', () => {
+    const spend = (piece, version, needs = 'spend') => `PIXELFORGE_SHOWCASE ${JSON.stringify({ needs, piece, version })}`
+    assert.deepEqual(showcaseMarkersFrom(spend('character/hero', 3)), [{ kind: 'spend', piece: 'character/hero', version: 3 }])
+    assert.deepEqual(mapClaudeEvent(result(spend('theme/forest', 1))), [{ kind: 'spend', piece: 'theme/forest', version: 1 }])
+    assert.deepEqual(mapClaudeEvent(result(spend('character/hero', 3), { is_error: true })), [])
+    for (const text of [spend('character/hero', 3, 'money'), spend('level/one', 3), spend('character/hero', 0), `PIXELFORGE_SHOWCASE {"needs":"spend","piece":"character/hero"}`]) {
+      assert.deepEqual(showcaseMarkersFrom(text), [], text)
+    }
+  })
+
   it('keeps reading the preview URL next to a marker', () => {
     const text = `{"url":"http://localhost:5173/build?game=mi-juego"}\n${marker('character/hero', 2)}`
     assert.deepEqual(mapClaudeEvent(result(text)), [

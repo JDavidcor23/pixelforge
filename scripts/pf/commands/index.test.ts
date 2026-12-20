@@ -48,13 +48,13 @@ describe('pf dispatcher', () => {
     assert.equal(PF_USAGE, USAGE.trim())
   })
 
-  it('quote is registered and says it is not available yet (exit 2, nothing on stdout, no files written)', () => {
+  it('quote is registered and, with no draft to price, says so (exit 1, no files written)', () => {
     const dir = workDir()
     const run = pf(dir, 'quote', 'character/hero')
 
-    assert.equal(run.stdout, '')
-    assert.equal(run.stderr, 'pf quote is not available yet\n')
-    assert.equal(run.code, 2)
+    assert.equal(run.code, 1)
+    assert.deepEqual(JSON.parse(run.stdout).errors, ['no character/hero version folder found under assets/character/hero'])
+    assert.equal(run.stderr, '')
     assert.equal(existsSync(path.join(dir, 'assets')), false)
   })
 
@@ -125,7 +125,7 @@ describe('pf dispatcher', () => {
 
 describe('the piece commands', () => {
   it('art, propose and status are registered, and none of them is a placeholder any more', () => {
-    for (const name of ['art', 'propose', 'status']) {
+    for (const name of ['art', 'propose', 'status', 'quote']) {
       assert.ok(PF_COMMAND_NAMES.includes(name as (typeof PF_COMMAND_NAMES)[number]), name)
       const run = pf(workDir(), name)
       assert.doesNotMatch(run.stderr, /is not available yet/, name)

@@ -4,6 +4,7 @@ import { frameLabels } from '../../../apps/editor/src/build/art/frame-labels.ts'
 import { CHARACTER_BRIEF } from '../../../apps/editor/src/constants/studio-assets.ts'
 import { LEVEL_SCENE } from '../../../apps/editor/src/constants/build-game.ts'
 import { checkSheetPiece, type SheetCheck } from '../art/check-sheet.ts'
+import { isProviderArt } from '../art/provider-profile.ts'
 import type { PieceChecker } from './index.ts'
 
 function motionErrors({ piece, sheet, errors }: SheetCheck) {
@@ -48,7 +49,7 @@ function feetRules({ sheet, analysis, errors, warnings, piece }: SheetCheck) {
     const off = rest.find(({ row }) => row !== first.row)
     if (off === undefined) continue
     drifted = true
-    errors.push(
+    ;(isProviderArt(piece) ? warnings : errors).push(
       `feet drift in "${animation}": frame "${names[off.index]}" ends on row ${off.row} but "${names[first.index]}" ends on row ${first.row}; keep the feet on the same row in every frame of an animation`,
     )
   }

@@ -51,6 +51,14 @@ const TAKEN_ERROR_CODES = ['EEXIST', 'ENOTEMPTY', 'EISDIR', 'ENOTDIR']
 const MAX_PLACE_ATTEMPTS = 8
 const JSON_INDENT = 2
 
+/** A built version failed its check before it became visible: nothing was placed. `errors` are the checker's sentences. */
+export class WritebackRejected extends Error {
+  constructor(errors) {
+    super(errors.join('; '))
+    this.errors = errors
+  }
+}
+
 const STATUS = { CREATED: 201, BAD_REQUEST: 400, NOT_FOUND: 404, CONFLICT: 409, TOO_LARGE: 413, UNPROCESSABLE: 422, FAILED: 500 }
 
 const failure = (status, error, extra = {}) => ({ status, body: { ok: false, error, ...extra } })
@@ -167,7 +175,14 @@ export function createWriteback(deps) {
       if (error instanceof PngError) return failure(STATUS.BAD_REQUEST, 'invalid_png', { message: error.message })
       throw error
     }
-    return { ok: true, files: new Map([[PIECE_FILE.SHEET_IMAGE, png], [PIECE_FILE.SHEET_SPEC, specBytes]]) }
+    const files = new Map([[PIECE_FILE.SHEET_IMAGE, png], [PIECE_FILE.SHEET_SPEC, specBytes]])
+    // A theme's parallax layers are separate PNGs the strip does not hold: they come along untouched.
+    for (const layer of parsed.sheet.layers ?? []) {
+      const bytes = readBaseFile(base, layer.file)
+      if (bytes === null) return notEditable(`${layer.file} is missing`)
+      files.set(layer.file, bytes)
+    }
+    return { ok: true, files }
   }
 
   function prepareSfx(base, synth) {
@@ -184,13 +199,19 @@ export function createWriteback(deps) {
     return scanPieces(deps.gameDir).reduce((max, found) => (found.kind === ref.kind && found.id === ref.id ? Math.max(max, found.version) : max), 0) + 1
   }
 
-  /** Writes the whole version folder (files, envelope, seal) into `scratch` and returns its content hash. */
-  function fill(scratch, request, base, files, version) {
+  /**
+   * Writes the whole version folder into `scratch`: the files, the envelope (`listed` names the ones it serves), the
+   * check when there is one, and the seal. Returns the content hash.
+   */
+  function fill(scratch, { piece, envelope, files, listed, author, verify }, version) {
     for (const [name, bytes] of files) writeFileSync(path.join(scratch, name), bytes)
-    const envelope = { ...base.envelope, version, supersedes: base.version, files: [...files.keys()] }
-    writeFileSync(path.join(scratch, PIECE_FILE.ENVELOPE), JSON.stringify(envelope, null, JSON_INDENT))
+    writeFileSync(path.join(scratch, PIECE_FILE.ENVELOPE), JSON.stringify({ ...envelope, version, files: listed }, null, JSON_INDENT))
+    if (verify !== undefined) {
+      const verdict = verify(scratch)
+      if (!verdict.ok) throw new WritebackRejected(verdict.errors)
+    }
     const contentHash = hashPieceDir(scratch)
-    const proposal = { formatVersion: FORMAT_VERSION.PROPOSAL, piece: request.piece, version, contentHash, author: OWNER_AUTHOR, proposedAt: now() }
+    const proposal = { formatVersion: FORMAT_VERSION.PROPOSAL, piece, version, contentHash, author, proposedAt: now() }
     writeFileSync(path.join(scratch, PIECE_FILE.PROPOSAL), JSON.stringify(proposal))
     return contentHash
   }
@@ -199,8 +220,8 @@ export function createWriteback(deps) {
    * Builds the version under the scratch root and renames it into `assets/<kind>/<id>/v<N>`. When the target turns
    * out to be taken (the studio opened that number meanwhile), the next number is tried with a fresh scratch folder.
    */
-  function place(request, base, files) {
-    const { kind, id } = request.ref
+  function place(ref, build) {
+    const { kind, id } = ref
     const assetsRoot = path.join(realpathSync(deps.gameDir), PIECE_ASSETS_DIR)
     const pieceDir = path.join(assetsRoot, kind, id)
     if (!realpathSync(pieceDir).startsWith(`${assetsRoot}${path.sep}`)) throw new Error('the piece folder is outside assets/')
@@ -208,14 +229,14 @@ export function createWriteback(deps) {
 
     let floor = 0
     for (let attempt = 0; attempt < MAX_PLACE_ATTEMPTS; attempt += 1) {
-      const version = Math.max(nextVersion(request.ref), floor)
+      const version = Math.max(nextVersion(ref), floor)
       floor = version + 1
       const target = path.join(pieceDir, `${PIECE_VERSION_FOLDER_PREFIX}${version}`)
       const scratch = mkdtempSync(path.join(scratchRoot(), SCRATCH_PREFIX))
       let placed = false
       try {
         chmodSync(scratch, SCRATCH_MODE)
-        const contentHash = fill(scratch, request, base, files, version)
+        const contentHash = build(scratch, version)
         if (!isFree(target)) continue
         renameDir(scratch, target)
         placed = true
@@ -247,6 +268,43 @@ export function createWriteback(deps) {
     deps.enqueueTurn(`Studio event: owner edited ${piece}, saved as v${saved.version} and approved.`)
   }
 
+  /** Logs the decision behind a placed version; when that fails the version is taken back (it would show as "proposed"). */
+  function record(saved, entry) {
+    try {
+      deps.appendApproval(entry)
+    } catch (error) {
+      rmSync(saved.target, { recursive: true, force: true })
+      throw error
+    }
+  }
+
+  /**
+   * Writes a new version the bridge itself built (a provider drawing): `files` (name to bytes) become the folder,
+   * `listed` the ones the envelope serves, `envelope` the draft's own, `author` who made it. `verify(dir)` runs on the
+   * built folder before it is visible (`{ ok, errors }`; a refusal throws `WritebackRejected` and places nothing).
+   * `record({ version, contentHash })` gives the log entry that ties the version to the decision behind it.
+   * Runs in the same queue as hand edits, so numbers never collide.
+   */
+  function writeVersion(spec) {
+    const run = queue.then(() => {
+      sweepScratch()
+      const { ref, envelope, files, author, verify } = spec
+      const piece = `${ref.kind}/${ref.id}`
+      const sealed = deps.inspectGame().sealed.filter((found) => found.piece === piece)
+      const saved = place(ref, (scratch, version) => {
+        const rest = { ...envelope }
+        delete rest.supersedes
+        const latest = sealed.filter((found) => found.version < version).reduce((max, found) => Math.max(max, found.version), 0)
+        const next = latest > 0 ? { ...rest, supersedes: latest } : rest
+        return fill(scratch, { piece, envelope: next, files, listed: spec.listed ?? [...files.keys()], author, verify }, version)
+      })
+      record(saved, spec.record(saved))
+      return { version: saved.version, contentHash: saved.contentHash }
+    })
+    queue = run.catch(() => {})
+    return run
+  }
+
   function save(request) {
     const { summaries, sealed } = deps.inspectGame()
     const summary = summaries.find((entry) => entry.piece === request.piece)
@@ -259,14 +317,11 @@ export function createWriteback(deps) {
     const prepared = request.edit.kind === EDIT_KIND.SHEET ? prepareSheet(base, request.edit.png) : prepareSfx(base, request.edit.synth)
     if (!prepared.ok) return prepared
 
-    const saved = place(request, base, prepared.files)
-    try {
-      deps.appendApproval({ actionId: request.actionId, piece: request.piece, version: saved.version, action: OWNER_EDIT, contentHash: saved.contentHash })
-    } catch (error) {
-      // A sealed version with no decision behind it would sit in the panel as "proposed": take it back.
-      rmSync(saved.target, { recursive: true, force: true })
-      throw error
-    }
+    const files = prepared.files
+    const saved = place(request.ref, (scratch, version) =>
+      fill(scratch, { piece: request.piece, envelope: { ...base.envelope, supersedes: base.version }, files, listed: [...files.keys()], author: OWNER_AUTHOR }, version),
+    )
+    record(saved, { actionId: request.actionId, piece: request.piece, version: saved.version, action: OWNER_EDIT, contentHash: saved.contentHash })
     announce(request, saved)
     return { status: STATUS.CREATED, body: { ok: true, version: saved.version, contentHash: saved.contentHash } }
   }
@@ -282,6 +337,7 @@ export function createWriteback(deps) {
 
   return {
     maxBodyBytes: WRITEBACK_MAX_BODY_BYTES,
+    writeVersion,
     handle(payload) {
       const run = queue.then(() => writeEdit(payload))
       const answered = run.catch(() => failure(STATUS.FAILED, 'write_failed'))

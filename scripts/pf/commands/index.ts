@@ -4,7 +4,7 @@
 //   pf check <level.json|game.json>   prints a JSON verdict; exit 0 when beatable
 //   pf preview [game-dir] [--force]   publishes the game and prints its Build URL
 //   pf art, pf propose, pf status     the creative pipeline's commands
-//   pf quote                          priced drawing request (not built yet: it says so and exits 2)
+//   pf quote <kind>/<id>              checks a draw request and asks the owner to approve its cost (no key, no network)
 import { runArt } from './art.ts'
 import { runCheck } from './check.ts'
 import { runCompile } from './compile.ts'

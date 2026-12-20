@@ -10,8 +10,14 @@ import path from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 
+import { approvalsLogPath } from '../../scripts/pf/lib/approvals-log.ts'
 import { isAllowedRequest, mapClaudeEvent, ROLES } from './events.mjs'
 import { applyAction, describePiece, inspectGame, parseActionRequest, readAsset, showcaseFor, appendApproval } from './pieces.mjs'
+import { PIECE_CHECKERS } from '../../scripts/pf/checkers/index.ts'
+import { createPixellab } from './provider.mjs'
+import { KEY_FILE_ENV, readPixellabKey } from './provider-key.mjs'
+import { createSpend } from './spend.mjs'
+import { createLedger, LedgerError } from './spend-ledger.mjs'
 import { createWriteback } from './writeback.mjs'
 
 const MAX_BODY_BYTES = 16 * 1024
@@ -23,6 +29,19 @@ const MAX_TEXT_CHARS = 4000
 const HEARTBEAT_MS = 15_000
 const EDITOR_WAIT_MS = 60_000
 const POLL_MS = 500
+const DEFAULT_SPEND_CAP_USD = 3
+/** Environment names that carry a provider key or its settings: the studio never receives them. */
+const PROVIDER_ENV = /PIXELLAB|RETRO_DIFFUSION|ELEVENLABS|SUPABASE|VERCEL|PIXELFORGE_(SPEND|PIXELLAB)/i
+
+/** The environment `claude` is started with: the bridge's own, without anything that holds a provider key. */
+export function scrubbedEnv(env) {
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !PROVIDER_ENV.test(name)))
+}
+
+function readCap(value) {
+  const cap = Number(value)
+  return value !== undefined && value !== '' && Number.isFinite(cap) && cap >= 0 ? cap : DEFAULT_SPEND_CAP_USD
+}
 
 export function readConfig(env = process.env) {
   const run = env.PIXELFORGE_CHAT_RUN
@@ -35,6 +54,10 @@ export function readConfig(env = process.env) {
     stateDir,
     game: path.basename(run),
     repo: env.PIXELFORGE_REPO ?? '',
+    home: env.HOME ?? '',
+    /** Where the provider key may live (`PIXELFORGE_PIXELLAB_KEY_FILE`); the key itself is read only at call time. */
+    keyEnv: env[KEY_FILE_ENV] === undefined ? {} : { [KEY_FILE_ENV]: env[KEY_FILE_ENV] },
+    spendCapUsd: readCap(env.PIXELFORGE_SPEND_CAP_USD),
     port: Number(env.PIXELFORGE_CHAT_PORT ?? 5199),
     editorUrl,
     origins: (env.PIXELFORGE_CHAT_ORIGINS ?? `${editor.origin},${editor.protocol}//127.0.0.1:${editor.port}`)
@@ -84,7 +107,8 @@ function readJsonLines(file) {
     })
 }
 
-export function createBridge(config) {
+/** `deps` is for tests: `fetch`, `sleep` and `now` of the provider client. */
+export function createBridge(config, deps = {}) {
   mkdirSync(config.stateDir, { recursive: true })
   const historyFile = path.join(config.stateDir, 'history.jsonl')
   const sessionFile = path.join(config.stateDir, 'session.json')
@@ -157,13 +181,17 @@ export function createBridge(config) {
         if (piece !== null) broadcast({ type: 'showcase', reason: 'proposed', piece })
         break
       }
+      case 'spend':
+        // Same rule: only a draft the folder holds is priced, and by the bridge, never by the studio's numbers.
+        spend.quote({ piece: chatEvent.piece, version: chatEvent.version }).catch(() => {})
+        break
     }
   }
 
   function startClaude() {
     const proc = spawn(config.claudeBin, claudeArgs(config, sessionId), {
       cwd: config.run,
-      env: process.env,
+      env: scrubbedEnv(process.env),
       stdio: ['pipe', 'pipe', openSync(stderrLog, 'a')],
     })
     createInterface({ input: proc.stdout }).on('line', (line) => {
@@ -225,6 +253,45 @@ export function createBridge(config) {
     addMessage,
     enqueueTurn,
   })
+
+  const spend = createSpendController()
+
+  /** Pricing and drawing with the provider. A ledger that cannot be read turns drawing off instead of starting from zero. */
+  function createSpendController() {
+    const unavailable = (error) => ({
+      quote: async () => {},
+      snapshot: () => ({ capUsd: config.spendCapUsd, spentUsd: 0, pending: [] }),
+      resume: async () => {},
+      whenIdle: () => Promise.resolve(),
+      handle: async () => ({ status: 500, body: { ok: false, error: 'ledger_unreadable', message: error.message } }),
+    })
+    let ledger
+    try {
+      ledger = createLedger(path.dirname(approvalsLogPath(config.run)))
+    } catch (error) {
+      if (error instanceof LedgerError) return unavailable(error)
+      throw error
+    }
+    return createSpend({
+      gameDir: config.run,
+      ledger,
+      provider: createPixellab({
+        fetch: deps.fetch,
+        sleep: deps.sleep,
+        now: deps.now,
+        readKey: () => readPixellabKey({ env: config.keyEnv, home: config.home, repo: config.repo }),
+      }),
+      capUsd: config.spendCapUsd,
+      appendApproval: (entry) => appendApproval(config.run, entry),
+      inspectGame: () => inspectGame(config.run),
+      showcaseFor: (piece, version) => showcaseFor(config.run, piece, version),
+      writeVersion: (spec) => writeback.writeVersion(spec),
+      checkers: PIECE_CHECKERS,
+      broadcast,
+      addMessage,
+      enqueueTurn,
+    })
+  }
 
   /** Announces a recorded decision: the page learns it from a structured event, in its own words. */
   function announceDecision(effect) {
@@ -374,6 +441,13 @@ export function createBridge(config) {
     json(res, result.status, result.body, origin)
   }
 
+  async function handleSpend(req, res, origin) {
+    const body = await readJsonBody(req, res, origin)
+    if (body === null) return
+    const result = await spend.handle(body.value)
+    json(res, result.status, result.body, origin)
+  }
+
   const server = createServer(async (req, res) => {
     const origin = req.headers.origin
     if (!isAllowedRequest({ host: req.headers.host, origin }, config.port, config.origins)) {
@@ -394,7 +468,7 @@ export function createBridge(config) {
       return
     }
     if (req.method === 'GET' && url.pathname === '/state') {
-      json(res, 200, { game: config.game, busy, messages, preview, pieces: inspectGame(config.run).summaries }, origin)
+      json(res, 200, { game: config.game, busy, messages, preview, pieces: inspectGame(config.run).summaries, spend: spend.snapshot() }, origin)
       return
     }
     if (req.method === 'GET' && routeSegments(req, ROUTE.PIECE) !== null) {
@@ -419,6 +493,10 @@ export function createBridge(config) {
     }
     if (req.method === 'POST' && url.pathname === '/writeback') {
       await handleWriteback(req, res, origin)
+      return
+    }
+    if (req.method === 'POST' && url.pathname === '/spend') {
+      await handleSpend(req, res, origin)
       return
     }
     if (req.method === 'GET' && url.pathname === '/events') {
@@ -460,7 +538,7 @@ export function createBridge(config) {
     return closed
   }
 
-  return { server, close }
+  return { server, close, spend }
 }
 
 async function editorIsUp(editorUrl) {
@@ -518,6 +596,8 @@ async function main() {
     bridge.server.once('error', reject)
     bridge.server.listen(config.port, '127.0.0.1', resolve)
   })
+  // Drawings the owner approved before a restart finish where they stopped (a job with an id is polled, never resubmitted).
+  bridge.spend.resume().catch(() => {})
   const editorUp = await ensureEditor(config)
   // Before the first publish there is no game to load: open the empty Build screen, and the chat
   // points the preview at the game when the studio publishes it.

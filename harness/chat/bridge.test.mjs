@@ -6,7 +6,7 @@ import path from 'node:path'
 import { after, afterEach, before, describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { claudeArgs, createBridge, readConfig } from './bridge.mjs'
+import { claudeArgs, createBridge, readConfig, scrubbedEnv } from './bridge.mjs'
 import { logFile, versionDir, writePiece } from './testdata/piece-fixtures.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -447,13 +447,13 @@ describe('studio chat bridge: pieces and approvals', () => {
     await stop()
   })
 
-  it('gives the studio the environment it always had: no new variable, nothing read from credentials', async () => {
+  it('gives the studio the environment it always had minus provider keys: no new variable, nothing read from credentials', async () => {
     await start()
     await post(ctx.port, 'hola')
     await waitIdle(ctx.port)
-    assert.deepEqual(JSON.parse(readFileSync(process.env.FAKE_CLAUDE_ENV_LOG, 'utf8')), { ...process.env })
+    assert.deepEqual(JSON.parse(readFileSync(process.env.FAKE_CLAUDE_ENV_LOG, 'utf8')), scrubbedEnv(process.env))
     const source = readFileSync(path.join(HERE, 'bridge.mjs'), 'utf8')
-    assert.match(source, /env: process\.env,/)
+    assert.match(source, /env: scrubbedEnv\(process\.env\),/)
     assert.doesNotMatch(source, /ANTHROPIC|CLAUDE_CODE_OAUTH|\.credentials|\.claude\.json|PIXELFORGE_CHAT_PORT.*env\[/)
     await stop()
   })

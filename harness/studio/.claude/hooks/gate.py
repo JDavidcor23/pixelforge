@@ -38,6 +38,14 @@ BUILTIN_COMMANDS = {"help", "clear", "compact", "cost", "status", "model", "effo
 # version digits only. There is no approve line: approving queues no turn (the studio learns it with `pf status`).
 PIECE_REF = r"(?:story|character|items|theme|music|sfx)/[a-z0-9-]+"
 OWNER_EDIT_EVENT = re.compile(rf"Studio event: owner edited {PIECE_REF}, saved as v[0-9]+ and approved\.")
+# The three lines about drawing with the provider: the owner declined the cost, a drawing finished, a drawing stopped
+# (the reason is one of a closed list the bridge uses).
+DRAW_STOP_REASONS = "no_key|no_balance|over_cap|busy|plan|timeout|failed|check_failed"
+DRAW_EVENTS = (
+    re.compile(rf"Studio event: owner declined the cost of drawing {PIECE_REF} v[0-9]+\."),
+    re.compile(rf"Studio event: drawing of {PIECE_REF} finished as v[0-9]+, waiting for the owner\."),
+    re.compile(rf"Studio event: drawing of {PIECE_REF} v[0-9]+ stopped: (?:{DRAW_STOP_REASONS})\."),
+)
 CHANGES_REQUESTED_EVENT = re.compile(rf"Changes requested on {PIECE_REF} v[0-9]+: (?P<note>\S.*)", re.DOTALL)
 
 REFUSE_RULES = [
@@ -171,6 +179,8 @@ def decide(prompt: str, context: str, runner_dir: str, root: str) -> tuple:
             return "REFUSE", f"rule: {why}"
     if OWNER_EDIT_EVENT.fullmatch(text):
         return "ALLOW", "rule: owner-edit event"
+    if any(pattern.fullmatch(text) for pattern in DRAW_EVENTS):
+        return "ALLOW", "rule: drawing event"
     event = CHANGES_REQUESTED_EVENT.fullmatch(text)
     if event:
         # Only the owner's note is judged: the fixed prefix is ours, and a short note is never waved through as an answer.

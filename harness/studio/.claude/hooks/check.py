@@ -12,6 +12,8 @@ import sys
 
 TIMEOUT_S = 60
 PIECE_FILE = "piece.json"
+DRAW_REQUEST_FILE = "draw_request.json"
+SHEET_FILE = "sheet.png"
 
 
 def respond(ok: bool, text: str) -> None:
@@ -31,6 +33,10 @@ def main() -> None:
     if relative.startswith("levels" + os.sep) and relative.endswith(".grid.json"):
         command = ["pf", "compile", relative]
     elif relative.startswith("assets" + os.sep) and os.path.basename(relative) == PIECE_FILE:
+        folder = os.path.dirname(os.path.join(root, relative))
+        if os.path.exists(os.path.join(folder, DRAW_REQUEST_FILE)) and not os.path.exists(os.path.join(folder, SHEET_FILE)):
+            # A draft that waits for the provider's drawing has no sheet yet, so there is nothing to check.
+            respond(True, f"`pf check {relative}` skipped: this draft has no drawing yet. Run `pf quote` and the owner approves the cost in the Build panel.")
         command = ["pf", "check", relative]
     elif relative == "game.json" or (relative.startswith("levels" + os.sep) and relative.endswith(".json")):
         command = ["pf", "check", relative]
