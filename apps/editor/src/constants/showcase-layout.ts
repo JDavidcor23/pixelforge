@@ -61,3 +61,14 @@ export const SPEND_UI = {
 export const MUSIC_UI = {
   SECONDS_PER_MINUTE: 60,
 } as const
+
+/** How a sound effect recipe becomes the outline the panel draws (the same recipe the game plays). */
+export const SFX_RENDER = {
+  HALF: 0.5,
+  CENTS_PER_OCTAVE: 1200,
+  /** A fixed linear congruential run, so the noise outline is the same every time. */
+  NOISE_SEED: 12_345,
+  LCG_MULTIPLIER: 1_664_525,
+  LCG_INCREMENT: 1_013_904_223,
+  LCG_RANGE: 4_294_967_296,
+} as const

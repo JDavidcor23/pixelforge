@@ -152,3 +152,20 @@ export const CHANGE_NOTE_JOINERS = {
   CHIPS: ', ',
   PARTS: '. ',
 } as const
+
+/** The usual motions of a character, in the owner's words; a motion not listed shows as written. */
+export const POSE_LABELS: Readonly<Record<string, string>> = {
+  idle: 'Quieto',
+  run: 'Corre',
+  jump: 'Salta',
+  fall: 'Cae',
+}
+
+/** The parts of the mini world, in the owner's words. */
+export const PART_LABELS = {
+  ground: 'Suelo',
+  platform: 'Plataforma',
+  spikes: 'Pinchos',
+  goal: 'Meta',
+  background: 'Fondo',
+} as const
