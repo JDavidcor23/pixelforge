@@ -1,4 +1,5 @@
 /** Runtime handles the game scene and the asset loader share (plan 3.9). No Phaser imports: tests use fakes. */
+import type { LoadedGame } from './index'
 import type { LoadedPiece } from './studio-assets.types'
 
 export type { LevelSceneData } from './index'
@@ -10,6 +11,15 @@ export interface LoadedPieces {
   /** The version of each published piece (`assetRevisions` of the published manifest). */
   revisions: Readonly<Record<string, number>>
   pieces: Readonly<Record<string, LoadedPiece>>
+}
+
+/**
+ * A loaded game plus what `pf preview` adds to the published manifest: the approved revision of each piece, which
+ * busts the cache and names the textures. `LoadedGame` itself is frozen by the contract unit, so the scene reads this
+ * through `parseAssetRevisions`; a game that was never published has none.
+ */
+export interface LoadedGameWithAssets extends LoadedGame {
+  assetRevisions?: Readonly<Record<string, number>>
 }
 
 /** What a sprite needs to stand where the old player rectangle stood (decision D1 and the body parity risk). */
