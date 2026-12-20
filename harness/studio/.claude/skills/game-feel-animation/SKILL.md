@@ -8,7 +8,7 @@ description: Use when planning character animation, sprite readability, game fee
 Goal: a hero that reads at a glance and feels good to control, specified so it can be drawn in PixelForge's sprite editor.
 
 ## Honest status (tell the owner once, plainly)
-Today's Build preview draws coloured rectangles; it does not play sprites. What you produce here is an art direction plus animation spec the owner can draw and that the runtime can use later. Never claim sprites are animating in the preview. Feel features the runtime lacks (screen shake, particles, parallax, sound) go to `design/wishlist.md`.
+The Build preview plays the hero's approved sprite sheet (idle, run, jump, fall), the approved theme tiles, coins, music and the four sound effects. Until the owner approves a hero in the panel the preview still draws coloured rectangles; never claim a sprite is animating in the game before `pf status` shows it approved. Drawing and animating the real art is the `pixel-art` skill: this skill decides what the animation should feel like, `pixel-art` draws it. Feel features the runtime lacks (screen shake, particles, parallax) go to `design/wishlist.md`.
 
 ## Ground rules
 - The owner approves the look. Offer 2-4 style options before writing the spec (proportions: chunky or lanky; outline: dark, colored or none; palette mood: warm, cold, muted, neon). One question per turn, your pick in one line.

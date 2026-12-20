@@ -10,6 +10,7 @@ Goal: nothing reaches the owner unverified, and his play feedback becomes precis
 ## Ground rules
 - Never say "playable" unless blocking is empty and `pf check` exited 0 for every level and for `game.json`.
 - Asking the owner for feedback: one question per turn, simple wording, then stop.
+- Pieces (hero, items, theme, music, sounds) are checked with `pf check assets/<kind>/<id>/v<N>`. Passing the check is not the owner's approval: only the Build panel approves.
 - Findings are reported with the exact location (level id, grid row and column) and a concrete fix option, not a verdict alone.
 
 ## Procedure
@@ -17,7 +18,7 @@ Goal: nothing reaches the owner unverified, and his play feedback becomes precis
 2. The whole game: `pf check game.json`.
 3. Read the JSON verdict; fix; repeat until exit 0.
 4. Review the grids against the checklist below.
-5. `pf preview`, give the owner the URL, ask for play feedback.
+5. `pf status`, then `pf preview`, give the owner the URL, ask for play feedback. The game plays the pieces he approved (hero, theme, music, sounds); a piece he has not approved yet is not in it, and `pf preview` says which. Never tell him a piece is in the game unless `pf status` shows it approved.
 6. Turn feedback into changes, recheck, preview again.
 
 ## Reading `pf check` output

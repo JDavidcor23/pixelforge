@@ -79,5 +79,8 @@ Use the villain's mark across levels so the player recognises it before being to
 ## Handoff
 Write the cards yourself only after the beats are approved, from the beat sheet rows and the card voice. For a second opinion on story clarity, call the `reviewer` with the cards and these criteria.
 
+## Showing the story to the owner
+The story is the first piece he approves, before the hero. Write `assets/story/<id>/v<N>/piece.json` (`kind: "story"`, `files: []`, `brief`: `text` up to 2000 characters, and `pillars`), run `pf check` on it, then `pf propose story/<id>`, tell him in one line what to read in the panel, and STOP. His answer comes back as the panel's approval or as `Changes requested on story/<id> v<N>: <note>`; a change is a new version.
+
 ## References (craft only)
 Kishotenketsu four-act structure; environmental storytelling and the narrative-director role split in Claude-Code-Game-Studios (MIT, adapted).
