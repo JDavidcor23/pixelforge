@@ -138,3 +138,10 @@ export function rejectUnknownKeys(fields: Fields, allowed: readonly string[], pa
   const unknown = Object.keys(fields).find((key) => !allowed.includes(key))
   if (unknown !== undefined) fail(`${at(path, unknown)} is not allowed here (allowed: ${allowed.join(', ')})`)
 }
+
+/** A relative path that stays inside the game folder: no scheme, no leading slash, no `..` segment. */
+export function readPathInside(fields: Fields, key: string, path: string): string {
+  const value = readText(fields, key, path)
+  const escapes = /^[a-z][a-z0-9+.-]*:/i.test(value) || value.startsWith('/') || value.startsWith('\\') || value.split(/[\\/]/).includes('..')
+  return escapes ? fail(`${at(path, key)} must be a relative path inside the game folder`) : value
+}
