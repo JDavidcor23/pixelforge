@@ -1,6 +1,7 @@
 import { Play, Square } from 'lucide-react'
 import { BUILD_AUDIO_VIEWER_COPY } from '@/constants/build-audio-viewer'
 import { DISABLED_STATE, FOCUS_RING } from '@/constants/focus-ring'
+import { SHOWCASE_COPY } from '@/constants/showcase-copy'
 
 interface PlayButtonProps {
   /** `music` swaps between play and stop; `sfx` is one "Probar" button. */
@@ -22,10 +23,10 @@ export function PlayButton({ variant, isPlaying, isDisabled, onPlay, onStop }: P
         aria-label={BUILD_AUDIO_VIEWER_COPY.TRY_SFX_LABEL}
         disabled={isDisabled}
         onClick={onPlay}
-        className={`inline-flex h-10 items-center gap-2 rounded-lg bg-accent px-5 text-ui font-semibold text-on-accent transition-[background-color,transform] duration-150 ease-out-strong hover:bg-accent-strong active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 ${FOCUS_RING.SURFACE} ${DISABLED_STATE}`}
+        className={`inline-flex h-14 items-center gap-2 rounded bg-accent px-8 text-ui font-semibold text-on-accent glow-accent transition-[background-color,transform] duration-150 ease-out-strong hover:bg-accent-strong active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 ${FOCUS_RING.SURFACE} ${DISABLED_STATE}`}
       >
         <Play className="size-4 fill-current" aria-hidden="true" />
-        {BUILD_AUDIO_VIEWER_COPY.TRY}
+        {SHOWCASE_COPY.SFX_LISTEN}
       </button>
     )
   }
@@ -49,7 +50,7 @@ export function PlayButton({ variant, isPlaying, isDisabled, onPlay, onStop }: P
       aria-label={BUILD_AUDIO_VIEWER_COPY.PLAY_MUSIC_LABEL}
       disabled={isDisabled}
       onClick={onPlay}
-      className={`${ROUND_BASE} bg-accent text-on-accent hover:bg-accent-strong ${FOCUS_RING.SURFACE} ${DISABLED_STATE}`}
+      className={`${ROUND_BASE} bg-accent text-on-accent glow-accent hover:bg-accent-strong ${FOCUS_RING.SURFACE} ${DISABLED_STATE}`}
     >
       <Play className="size-6 fill-current" aria-hidden="true" />
     </button>

@@ -38,3 +38,13 @@ export function buildFactCells(facts: AudioFacts | null, mood: string | null): F
 export function pickFactGridClass(cellCount: number): string {
   return cellCount === THREE_FACTS ? FACT_GRID_COLUMNS_CLASS.THREE : FACT_GRID_COLUMNS_CLASS.TWO
 }
+
+const SECONDS_PER_MINUTE = 60
+const SECOND_DIGITS = 2
+
+/** "1:06": minutes, then two-digit seconds, to the nearest second. */
+export function formatDuration(seconds: number): string {
+  const whole = Math.max(0, Math.round(seconds))
+  const minutes = Math.floor(whole / SECONDS_PER_MINUTE)
+  return `${minutes}:${String(whole % SECONDS_PER_MINUTE).padStart(SECOND_DIGITS, '0')}`
+}

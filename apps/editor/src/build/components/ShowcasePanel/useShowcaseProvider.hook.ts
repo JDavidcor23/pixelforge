@@ -21,7 +21,7 @@ import type { PieceSummary } from '@/types/studio-chat.types'
  * itself is never mounted, unmounted or hidden by it (ADR 0014 D2).
  */
 export function useShowcaseProvider(): ShowcaseContextValue {
-  const { view, pieces, showcaseMode, pendingCount, openShowcase, chooseGame, refresh } = useChatBridge({
+  const { view, pieces, spend, showcaseMode, pendingCount, openShowcase, chooseGame, refresh } = useChatBridge({
     drivesPreview: false,
   })
 
@@ -48,7 +48,7 @@ export function useShowcaseProvider(): ShowcaseContextValue {
     if (arrived.length === 0) return
     setArrivals((current) => applyArrivals(current, arrived, isNoteDirty.current))
     if (!isNoteDirty.current && showcaseMode === SHOWCASE_MODES.GAME) openShowcase()
-  }, [view, pieces, showcaseMode, openShowcase])
+  }, [view, pieces, spend, showcaseMode, openShowcase])
 
   const reportNoteDraft = useCallback((hasDraft: boolean) => {
     isNoteDirty.current = hasDraft
@@ -60,6 +60,7 @@ export function useShowcaseProvider(): ShowcaseContextValue {
       isAvailable: isStudioBridgeEnabled(),
       view,
       pieces,
+      spend,
       mode: showcaseMode,
       pendingCount: pendingCount + arrivals.held.length,
       focus: arrivals.focus,
@@ -70,6 +71,6 @@ export function useShowcaseProvider(): ShowcaseContextValue {
       chooseGame,
       refresh,
     }),
-    [view, pieces, showcaseMode, pendingCount, arrivals, reportNoteDraft, dismissHeld, hasOpened, openShowcase, chooseGame, refresh],
+    [view, pieces, spend, showcaseMode, pendingCount, arrivals, reportNoteDraft, dismissHeld, hasOpened, openShowcase, chooseGame, refresh],
   )
 }

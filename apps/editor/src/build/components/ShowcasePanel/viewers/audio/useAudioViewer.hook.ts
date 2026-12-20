@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { renderSong } from '@/build/audio/chip-synth'
-import { createAudioPlayer, type AudioPlayerError } from '@/build/showcase/audio-player.controller'
+import { createAudioPlayer, type AudioPlayerError, type AudioWaveform } from '@/build/showcase/audio-player.controller'
 import { buildGameAssetHref } from '@/lib/game-asset-link'
 import { playSynthOn } from '@/lib/audio-engine'
 import { studioBridgeService } from '@/services/studio-bridge.service'
 import { AUDIO_PLAYER_ERRORS, AUDIO_PLAYER_STATUS, BUILD_AUDIO_VIEWER_COPY } from '@/constants/build-audio-viewer'
 import { HAND_EDIT_KINDS } from '@/constants/studio-assets'
+import { WAVEFORM } from '@/constants/showcase-layout'
+import type { Peak } from '@/build/showcase/waveform'
 import type { PieceSummary } from '@/types/studio-chat.types'
-import { buildFactCells, pickFactGridClass, type FactCell } from './audio-facts'
+import { buildFactCells, formatDuration, pickFactGridClass, type FactCell } from './audio-facts'
 import { loadAudioSource, type AudioSourceLocator } from './audio-source.loader'
 
 export type AudioViewerKind = AudioSourceLocator['kind']
@@ -21,6 +23,14 @@ export interface AudioViewerModel {
   isPlayDisabled: boolean
   cells: FactCell[]
   gridClass: string
+  /** The real outline of the sound, or `null` while it loads. */
+  peaks: Peak[] | null
+  /** "0:12", or `null` until the sound is rendered. */
+  durationLabel: string | null
+  /** The song's mood. */
+  mood: string | null
+  /** When a sound effect plays, in the studio's own words. */
+  when: string | null
   /** "Cargando el sonido" or "Sonando en bucle"; `null` when the player is quiet. */
   statusText: string | null
   hintText: string
@@ -67,6 +77,8 @@ export function useAudioViewer(piece: PieceSummary, version: number, isActive: b
   const [player] = useState(createBrowserPlayer)
   const state = useSyncExternalStore(player.subscribe, player.getState)
   const [mood, setMood] = useState<string | null>(null)
+  const [when, setWhen] = useState<string | null>(null)
+  const [wave, setWave] = useState<AudioWaveform | null>(null)
   const [reloadCount, setReloadCount] = useState(0)
 
   const kind = toAudioKind(piece.kind)
@@ -76,6 +88,8 @@ export function useAudioViewer(piece: PieceSummary, version: number, isActive: b
     if (kind === null || !isActive) return undefined
     let isCurrent = true
     setMood(null)
+    setWhen(null)
+    setWave(null)
     if (isTampered) {
       player.reportError(AUDIO_PLAYER_ERRORS.TAMPERED)
     } else {
@@ -84,8 +98,10 @@ export function useAudioViewer(piece: PieceSummary, version: number, isActive: b
         if (!isCurrent) return
         if (!result.ok) return player.reportError(result.error)
         setMood(result.mood)
+        setWhen(result.when)
         if (kind === 'music') player.loadMusic(result.raw)
         else player.loadSfx(result.raw)
+        setWave(player.waveform(WAVEFORM.COLUMNS))
       })
     }
     return () => {
@@ -108,6 +124,10 @@ export function useAudioViewer(piece: PieceSummary, version: number, isActive: b
     isPlayDisabled: isWaitingForSound(state.status) || state.status === AUDIO_PLAYER_STATUS.ERROR,
     cells,
     gridClass: pickFactGridClass(cells.length),
+    peaks: wave === null ? null : wave.peaks,
+    durationLabel: wave === null ? null : formatDuration(wave.durationSeconds),
+    mood,
+    when,
     statusText: pickStatusText(state.status),
     hintText: kind === 'sfx' ? BUILD_AUDIO_VIEWER_COPY.HINT_SFX : BUILD_AUDIO_VIEWER_COPY.HINT_MUSIC,
     errorText: state.error === null ? null : ERROR_COPY[state.error],

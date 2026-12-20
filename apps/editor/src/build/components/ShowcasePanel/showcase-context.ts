@@ -1,6 +1,7 @@
 import { createContext } from 'react'
 
 import type { ArrivalFocus } from '@/build/showcase/showcase-arrivals'
+import type { SpendState } from '@/build/showcase/spend-state'
 import type { ShowcaseModeName } from '@/build/showcase/showcase.types'
 import type { ChatView, PieceSummary } from '@/types/studio-chat.types'
 
@@ -10,6 +11,8 @@ export interface ShowcaseContextValue {
   isAvailable: boolean
   view: ChatView
   pieces: PieceSummary[]
+  /** The money side: the cap, what is spent and the drawings the owner is asked about or waiting on. */
+  spend: SpendState
   mode: ShowcaseModeName
   pendingCount: number
   /** True once the panel was opened: only then is its code loaded, and it stays mounted from then on. */
