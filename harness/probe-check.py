@@ -2,12 +2,15 @@
 """Checks an isolated studio run for leaks: reads the stream-json output of `claude -p`.
 
 PASS needs: no MCP servers, default output style, only built-in plugins, every studio skill and
-agent present, no owner-specific skill/agent/command names, and the model reporting no auto memory.
+agent present (the creative pipeline's skills must exist in the template and be loaded), no
+owner-specific skill/agent/command names, and the model reporting no auto memory.
 """
 import json
 import os
 import sys
 
+# The creative pipeline's skills: a template that lost one of them fails, instead of passing with fewer skills.
+PIPELINE_SKILLS = ("pixel-art", "music", "sound-effects", "characters", "level-design", "pixelforge-build", "playtest")
 FORBIDDEN = ("engram", "mem_", "memoria", "gentleman", "gentle", "jorge", "30x", "nemo", "hubspot", "orca", "mandame", "odd-")
 
 
@@ -27,6 +30,9 @@ def main(stream_path: str, template: str, gate_path: str = "") -> int:
     studio_skills = set(os.listdir(os.path.join(template, ".claude", "skills")))
     studio_agents = {name[:-3] for name in os.listdir(os.path.join(template, ".claude", "agents")) if name.endswith(".md")}
     problems = []
+    lost = sorted(set(PIPELINE_SKILLS) - studio_skills)
+    if lost:
+        problems.append(f"template is missing pipeline skills: {lost}")
     if init.get("mcp_servers"):
         problems.append(f"MCP servers loaded: {init['mcp_servers']}")
     if init.get("output_style") != "default":

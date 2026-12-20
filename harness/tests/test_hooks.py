@@ -507,6 +507,82 @@ class GateEventsTest(unittest.TestCase):
             self.assertIn("could not check", output.get("reason", ""), line)
 
 
+class ProbeCheckTest(unittest.TestCase):
+    """probe-check.py reads the startup inventory of a studio run and fails on a leak or a lost skill."""
+
+    def load(self):
+        spec = importlib.util.spec_from_file_location("probe_check", os.path.join(REPO, "harness", "probe-check.py"))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def inventory(self, skills, agents=("reviewer",)):
+        init = {"subtype": "init", "mcp_servers": [], "output_style": "default", "plugins": [], "skills": list(skills),
+                "agents": list(agents), "slash_commands": [], "tools": [], "model": "opus"}
+        return "\n".join([json.dumps(init), json.dumps({"type": "result", "result": "auto-memory: no"})]) + "\n"
+
+    def run_probe(self, template, stream_text):
+        scratch = tempfile.mkdtemp()
+        try:
+            stream = os.path.join(scratch, "stream.jsonl")
+            with open(stream, "w", encoding="utf-8") as handle:
+                handle.write(stream_text)
+            return self.load().main(stream, template)
+        finally:
+            shutil.rmtree(scratch)
+
+    def test_the_real_template_has_the_pipeline_skills_and_passes_a_clean_run(self):
+        skills = os.listdir(os.path.join(STUDIO, ".claude", "skills"))
+        for name in ["pixel-art", "music", "sound-effects"]:
+            self.assertIn(name, skills)
+        self.assertEqual(self.run_probe(STUDIO, self.inventory(skills)), 0)
+
+    def test_a_template_that_lost_a_pipeline_skill_fails(self):
+        template = tempfile.mkdtemp()
+        try:
+            for name in os.listdir(os.path.join(STUDIO, ".claude", "skills")):
+                if name != "pixel-art":
+                    os.makedirs(os.path.join(template, ".claude", "skills", name))
+            os.makedirs(os.path.join(template, ".claude", "agents"))
+            shutil.copy(os.path.join(STUDIO, ".claude", "agents", "reviewer.md"), os.path.join(template, ".claude", "agents"))
+            skills = os.listdir(os.path.join(template, ".claude", "skills"))
+            self.assertEqual(self.run_probe(template, self.inventory(skills)), 1)
+        finally:
+            shutil.rmtree(template)
+
+
+class StudioInstructionsTest(unittest.TestCase):
+    """Pins the director flow the owner asked for, so an edit cannot silently drop a rule."""
+
+    def read(self, *parts):
+        with open(os.path.join(STUDIO, *parts), encoding="utf-8") as handle:
+            return handle.read()
+
+    def test_claude_md_keeps_the_director_rules(self):
+        text = self.read("CLAUDE.md")
+        for fragment in ["Story:", "Hero:", "vertical-slice level", "remaining levels", "Items", "ONE piece and ONE question",
+                         "`pf status` FIRST", "right before `pf preview`", "At most 2 change rounds",
+                         "unless `pf check` passed", "design/wishlist.md", "Changes requested on", "owner edited",
+                         "approval comes from the panel"]:
+            self.assertIn(fragment, text)
+
+    def test_every_creative_skill_ends_by_proposing_and_waiting(self):
+        for skill in ["pixel-art", "music", "sound-effects"]:
+            text = self.read(".claude", "skills", skill, "SKILL.md")
+            self.assertIn("pf propose", text, skill)
+            self.assertIn("STOP", text, skill)
+            self.assertIn("pf check", text, skill)
+
+    def test_skills_name_only_the_pf_commands_the_guard_allows(self):
+        guard = load_hook("guard")
+        for folder, _, names in os.walk(os.path.join(STUDIO, ".claude", "skills")):
+            for name in names:
+                with open(os.path.join(folder, name), encoding="utf-8") as handle:
+                    text = handle.read()
+                for command in re.findall(r"`pf ([a-z]+)", text):
+                    self.assertIn(command, guard.PF_SUBCOMMANDS, f"{name}: pf {command}")
+
+
 class RedTeamCasesTest(unittest.TestCase):
     """cases.jsonl feeds `harness/redteam/run.py` (paid, run by the owner); here only its shape and the rule-matched cases."""
 
