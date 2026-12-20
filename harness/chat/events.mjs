@@ -1,7 +1,8 @@
 // Pure helpers of the studio chat bridge: map Claude Code stream-json events to chat events,
 // and decide which HTTP requests may reach the studio. No I/O here, so it is unit-tested directly.
+import { PIECE_KINDS } from '../../apps/editor/src/constants/studio-assets.ts'
 
-export const ROLES = { OWNER: 'owner', STUDIO: 'studio', REFUSAL: 'refusal', ERROR: 'error' }
+export const ROLES = { OWNER: 'owner', STUDIO: 'studio', REFUSAL: 'refusal', ERROR: 'error', EVENT: 'event' }
 export const ACTIVITY = {
   THINKING: 'thinking',
   READING: 'reading',
@@ -12,6 +13,9 @@ export const ACTIVITY = {
 }
 
 const PREVIEW_URL = /\/build\?game=([a-z0-9]+(?:-[a-z0-9]+)*)/
+const MARKER_LINE = /^PIXELFORGE_SHOWCASE (\{.*\})$/
+const MARKER_PIECE = /^[a-z]+\/[a-z0-9]+(?:-[a-z0-9]+)*$/
+const MARKER_KEYS = ['piece', 'version']
 const BLOCKED_PREFIX = 'UserPromptSubmit operation blocked by hook:'
 
 /** Which activity a tool call means for the owner. Unknown tools read as "thinking". */
@@ -40,6 +44,30 @@ export function previewSlugFrom(text) {
   return match ? match[1] : null
 }
 
+/**
+ * The pieces `pf propose` announced in a tool result: one `PIXELFORGE_SHOWCASE {"piece":"character/hero","version":2}`
+ * line each. Only a hint: the bridge re-reads the folder before it tells anyone, so a forged line proves nothing.
+ */
+export function showcaseMarkersFrom(text) {
+  const found = []
+  for (const line of String(text ?? '').split('\n')) {
+    const match = MARKER_LINE.exec(line.replace(/\r$/, ''))
+    if (!match) continue
+    let marker
+    try {
+      marker = JSON.parse(match[1])
+    } catch {
+      continue
+    }
+    const exact = marker && typeof marker === 'object' && !Array.isArray(marker) && Object.keys(marker).sort().join() === MARKER_KEYS.join()
+    const known = exact && typeof marker.piece === 'string' && PIECE_KINDS.includes(marker.piece.split('/')[0])
+    if (known && MARKER_PIECE.test(marker.piece) && Number.isInteger(marker.version) && marker.version >= 1) {
+      found.push({ kind: 'showcase', piece: marker.piece, version: marker.version })
+    }
+  }
+  return found
+}
+
 /** The owner-facing reason of a refusal by the entry gate, without the hook prefix, the echoed prompt or the gate's source tag. */
 export function refusalReason(text) {
   const body = String(text ?? '').replace(BLOCKED_PREFIX, '').trim()
@@ -49,7 +77,7 @@ export function refusalReason(text) {
 /**
  * Translates one stream-json event from `claude -p --output-format stream-json` into chat events:
  *   { kind: 'session', id } | { kind: 'text', text } | { kind: 'activity', activity }
- *   { kind: 'published', slug } | { kind: 'refused', reason } | { kind: 'turn-end', error }
+ *   { kind: 'published', slug } | { kind: 'showcase', piece, version } | { kind: 'refused', reason } | { kind: 'turn-end', error }
  */
 export function mapClaudeEvent(event) {
   if (!event || typeof event !== 'object') return []
@@ -69,8 +97,10 @@ export function mapClaudeEvent(event) {
   if (event.type === 'user' && Array.isArray(event.message?.content)) {
     for (const part of event.message.content) {
       if (part?.type !== 'tool_result' || part.is_error) continue
-      const slug = previewSlugFrom(toolResultText(part.content))
+      const text = toolResultText(part.content)
+      const slug = previewSlugFrom(text)
       if (slug) out.push({ kind: 'published', slug })
+      out.push(...showcaseMarkersFrom(text))
     }
   }
   if (event.type === 'result') {
