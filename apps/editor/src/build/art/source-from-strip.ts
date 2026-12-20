@@ -1,7 +1,7 @@
 import { FORMAT_VERSION } from '@/constants/studio-assets'
 import type { ArtFrame, ArtRect, ArtSource, SheetSpec } from '../types/studio-assets.types'
-import { ART_ALPHA, ART_LETTERS, ART_TRANSPARENT } from './art.constants'
-import type { RgbaImage, SourceFromStripResult } from './art.types'
+import { ART_ALPHA, ART_LETTERS, ART_TRANSPARENT } from './art-constants'
+import type { RgbaImage, SourceFromStripResult } from './art-types'
 import { hexAt, offsetOf } from './color'
 import { frameLabels } from './frame-labels'
 

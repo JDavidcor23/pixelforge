@@ -1,6 +1,6 @@
 import type { SheetFrameSize } from '../types/studio-assets.types'
-import { ART_ALPHA } from './art.constants'
-import type { RgbaImage, StripAnalysis } from './art.types'
+import { ART_ALPHA } from './art-constants'
+import type { RgbaImage, StripAnalysis } from './art-types'
 import { hexAt, offsetOf } from './color'
 
 const ALPHA_OFFSET = 3

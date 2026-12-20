@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { validCharacterSheet, validThemeSheet } from '../assets/fixtures'
-import { ART_CONTACT } from './art.constants'
+import { ART_CONTACT } from './art-constants'
 import { analyzeStrip } from './analyze-strip'
 import { bakeFrames } from './bake-frames'
 import { renderContactSheet } from './contact-sheet'
@@ -9,7 +9,7 @@ import { diffStrips } from './diff-strips'
 import { validCharacterSource, validItemsSource, validThemeSource } from './fixtures'
 import { frameLabels } from './frame-labels'
 import { sourceFromStrip } from './source-from-strip'
-import type { RgbaImage } from './art.types'
+import type { RgbaImage } from './art-types'
 
 function baked(kind: 'character' | 'items' | 'theme') {
   const source = kind === 'character' ? validCharacterSource() : kind === 'items' ? validItemsSource() : validThemeSource()

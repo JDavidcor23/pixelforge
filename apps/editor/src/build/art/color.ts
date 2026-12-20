@@ -1,4 +1,4 @@
-import { ART_CHANNELS } from './art.constants'
+import { ART_CHANNELS } from './art-constants'
 
 const HEX_RADIX = 16
 const BYTE_HEX_DIGITS = 2

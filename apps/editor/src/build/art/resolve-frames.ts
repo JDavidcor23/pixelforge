@@ -1,6 +1,6 @@
 import type { ArtFrame, ArtSource } from '../types/studio-assets.types'
-import { ART_DEFAULT_FRAME_MS } from './art.constants'
-import type { ResolvedArtFrame } from './art.types'
+import { ART_DEFAULT_FRAME_MS } from './art-constants'
+import type { ResolvedArtFrame } from './art-types'
 
 function resolveOne(frame: ArtFrame, resolved: Map<string, ResolvedArtFrame>): ResolvedArtFrame {
   const ms = frame.ms ?? ART_DEFAULT_FRAME_MS

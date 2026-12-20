@@ -14,8 +14,8 @@ import {
   type Fields,
 } from '../level/read-fields'
 import type { ArtFrame, ArtRect, ArtSource, SheetAnimation, SheetFrameSize, SheetPoint } from '../types/studio-assets.types'
-import { ART_TRANSPARENT } from './art.constants'
-import type { ArtSourceResult } from './art.types'
+import { ART_TRANSPARENT } from './art-constants'
+import type { ArtSourceResult } from './art-types'
 
 const SOURCE_KEYS = ['formatVersion', 'frame', 'palette', 'frames', 'animations', 'anchor', 'body']
 const FRAME_KEYS = ['name', 'ms', 'rect', 'base', 'rows']

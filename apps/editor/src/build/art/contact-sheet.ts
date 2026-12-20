@@ -1,6 +1,6 @@
 import type { SheetFrameSize } from '../types/studio-assets.types'
-import { ART_CHANNELS, ART_CONTACT } from './art.constants'
-import type { RgbaImage } from './art.types'
+import { ART_CHANNELS, ART_CONTACT } from './art-constants'
+import type { RgbaImage } from './art-types'
 import { offsetOf } from './color'
 
 const ALPHA_OFFSET = 3
