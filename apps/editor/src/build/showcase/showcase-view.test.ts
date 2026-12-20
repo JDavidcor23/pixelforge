@@ -174,7 +174,7 @@ describe('canHandEdit', () => {
 describe('kindLabel', () => {
   it('writes the kind in Spanish', () => {
     expect(kindLabel('character')).toBe('Personaje')
-    expect(kindLabel('theme')).toBe('Ambiente')
+    expect(kindLabel('theme')).toBe('Mundo')
     expect(kindLabel('story')).toBe('Historia')
   })
 })
