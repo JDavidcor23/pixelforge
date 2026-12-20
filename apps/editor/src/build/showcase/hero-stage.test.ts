@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { heroStageLayout, pickHeroScale } from './hero-stage'
+import { backdropScale, heroStageLayout, pickHeroScale, stageLayerDraws } from './hero-stage'
 
 describe('pickHeroScale', () => {
   it('is the biggest whole number that fits, up to the maximum', () => {
@@ -17,7 +17,7 @@ describe('pickHeroScale', () => {
 })
 
 describe('heroStageLayout', () => {
-  const input = { frame: { w: 32, h: 32 }, anchor: { x: 16, y: 32 }, tile: 32, availableWidth: 400 }
+  const input = { frame: { w: 32, h: 32 }, anchor: { x: 16, y: 32 }, tile: 32, availableWidth: 400, maxHeight: 2000 }
 
   it('draws the whole stage at one whole-number scale', () => {
     const layout = heroStageLayout(input)
@@ -45,4 +45,50 @@ describe('heroStageLayout', () => {
     expect(layout.ground).toEqual([])
     expect(layout.logicalH).toBe(layout.floorY)
   })
+
+  it('fits the height too: a big drawn hero is never taller than the stage allows', () => {
+    const drawn = { frame: { w: 48, h: 48 }, anchor: { x: 23, y: 45 }, tile: null, availableWidth: 588, maxHeight: 400 }
+    const layout = heroStageLayout(drawn)
+
+    expect(layout.heightPx).toBeLessThanOrEqual(400)
+    expect(layout.scale).toBeGreaterThanOrEqual(5)
+    expect(layout.widthPx).toBeLessThanOrEqual(588)
+  })
 })
+
+describe('backdropScale', () => {
+  it('is the whole number that makes the tallest background layer about as tall as the sky above the floor', () => {
+    expect(backdropScale(342, 180)).toBe(2)
+    expect(backdropScale(600, 160)).toBe(4)
+  })
+
+  it('never shrinks a layer below its own pixels', () => {
+    expect(backdropScale(100, 180)).toBe(1)
+    expect(backdropScale(100, 0)).toBe(1)
+  })
+})
+
+describe('stageLayerDraws', () => {
+  const layers = [
+    { depth: 'far', w: 320, h: 180 },
+    { depth: 'mid', w: 320, h: 160 },
+    { depth: 'near', w: 100, h: 64 },
+  ] as const
+
+  it('draws the far layer once, covering the stage width, its top on the top edge: one moon, never cut', () => {
+    const far = stageLayerDraws([...layers], 342, 588).filter((draw) => draw.index === 0)
+
+    expect(far).toEqual([{ index: 0, x: -26, y: 0, w: 640, h: 360 }])
+  })
+
+  it('repeats the other layers sideways at one whole-number scale, standing on the floor', () => {
+    const draws = stageLayerDraws([...layers], 342, 588)
+    const mid = draws.filter((draw) => draw.index === 1)
+    const near = draws.filter((draw) => draw.index === 2)
+
+    expect(mid).toEqual([{ index: 1, x: 0, y: 342 - 320, w: 640, h: 320 }])
+    expect(near.map((draw) => draw.x)).toEqual([0, 200, 400])
+    expect(near.every((draw) => draw.y === 342 - 128)).toBe(true)
+  })
+})
+

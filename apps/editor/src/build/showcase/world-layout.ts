@@ -1,3 +1,4 @@
+import { PARALLAX } from '@/constants/build-runtime'
 import { PART_LABELS } from '@/constants/showcase-copy'
 import { PART_DIM_OPACITY, SHOWCASE_SCALE, WORLD_SCENE } from '@/constants/showcase-layout'
 import type { ThemeFrameName, ThemeLayerDepth, ThemeLayerFile, ThemeSheetSpec } from '@/build/types/studio-assets.types'
@@ -19,6 +20,8 @@ export interface WorldLayerRect {
   depth: ThemeLayerDepth
   scroll: number
   rect: SheetRect
+  /** The far layer: drawn once over the scene, never repeated or drifting, so its moon shows once and whole. */
+  backdrop: boolean
 }
 
 export interface WorldLayout {
@@ -43,7 +46,8 @@ interface Size {
   h: number
 }
 
-const DEPTH_ORDER: readonly ThemeLayerDepth[] = ['far', 'mid', 'near']
+/** Layers are drawn in this order, far to near. */
+export const LAYER_DEPTH_ORDER: readonly ThemeLayerDepth[] = ['far', 'mid', 'near']
 
 function sizeOf(sheet: ThemeSheetSpec, name: ThemeFrameName): Size | null {
   const rect = sheet.frames[name]
@@ -53,6 +57,19 @@ function sizeOf(sheet: ThemeSheetSpec, name: ThemeFrameName): Size | null {
 /** The side of one tile: the ground block's width (the game's tile), or the cell when the theme has no block. */
 function tileOf(sheet: ThemeSheetSpec): number {
   return sheet.frames.solid?.w ?? sheet.frame.w
+}
+
+/**
+ * Where a layer sits in the scene. The far layer covers the scene's width once, grown by whole numbers and centered,
+ * with its top on the top edge when it reaches the floor (so its moon is never cut) and resting on the floor when it
+ * is shorter. The middle and near layers stand on the floor and repeat sideways.
+ */
+function layerRect(layer: WorldLayerInput, width: number, floorY: number): { rect: SheetRect; backdrop: boolean } {
+  if (layer.depth !== PARALLAX.BACKDROP_DEPTH || layer.w === 0) return { rect: { x: 0, y: floorY - layer.h, w: width, h: layer.h }, backdrop: false }
+  const scale = Math.max(1, Math.ceil(width / layer.w))
+  const w = layer.w * scale
+  const h = layer.h * scale
+  return { rect: { x: Math.floor((width - w) / 2), y: h >= floorY ? 0 : floorY - h, w, h }, backdrop: true }
 }
 
 interface WorldInput {
@@ -89,8 +106,8 @@ export function worldLayout({ sheet, hero, layers }: WorldInput): WorldLayout {
 
   const bgSize = sizeOf(sheet, 'bg')
   const layerRects: WorldLayerRect[] = [...layers]
-    .sort((a, b) => DEPTH_ORDER.indexOf(a.depth) - DEPTH_ORDER.indexOf(b.depth))
-    .map((layer) => ({ file: layer.file, depth: layer.depth, scroll: layer.scroll, rect: { x: 0, y: floorY - layer.h, w: width, h: layer.h } }))
+    .sort((a, b) => LAYER_DEPTH_ORDER.indexOf(a.depth) - LAYER_DEPTH_ORDER.indexOf(b.depth))
+    .map((layer) => ({ file: layer.file, depth: layer.depth, scroll: layer.scroll, ...layerRect(layer, width, floorY) }))
   const background = layerRects.length === 0 && bgSize !== null ? { x: 0, y: floorY - bgSize.h, w: width, h: bgSize.h } : null
 
   return {

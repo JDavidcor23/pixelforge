@@ -11,6 +11,7 @@ import { themeBackground } from '@/build/showcase/sheet-layout'
 import { fillTemplate } from '@/build/showcase/showcase-view'
 import { themeCell } from '@/build/showcase/world-layout'
 import { SHOWCASE_COPY } from '@/constants/showcase-copy'
+import { HERO_STAGE } from '@/constants/showcase-layout'
 import { COLORS } from '@pixelforge/tokens/colors'
 import type { SheetViewData } from '@/build/showcase/showcase.types'
 import type { AnimatedSheetSpec, FrameRect } from '@/build/types/studio-assets.types'
@@ -36,13 +37,17 @@ export function useCharacterStage({ piece, version, data, sheet, isVisible }: Us
   const themeSheet = theme.data !== null && 'frames' in theme.data.sheet ? theme.data.sheet : null
   const background = theme.data === null ? null : themeBackground(theme.data.envelope, theme.data.sheet)
   const ground = themeSheet === null ? null : themeCell(themeSheet, 'solid')
+  const layerPictures = useMemo(() => theme.layers.map(({ depth, picture }) => ({ depth, picture })), [theme.layers])
   const sceneTheme = useMemo<CharacterSceneTheme | null>(
-    () => (theme.image === null || background === null ? null : { image: theme.image, skyColor: background.skyColor, background: background.rect, ground }),
-    [theme.image, background, ground],
+    () =>
+      theme.image === null || background === null
+        ? null
+        : { image: theme.image, skyColor: background.skyColor, background: background.rect, ground, layers: layerPictures },
+    [theme.image, background, ground, layerPictures],
   )
 
   const layout = useMemo(
-    () => (stageWidth === 0 ? null : heroStageLayout({ frame: sheet.frame, anchor: sheet.anchor, tile: ground === null ? null : ground.w, availableWidth: stageWidth })),
+    () => (stageWidth === 0 ? null : heroStageLayout({ frame: sheet.frame, anchor: sheet.anchor, tile: ground === null ? null : ground.w, availableWidth: stageWidth, maxHeight: HERO_STAGE.MAX_HEIGHT_PX })),
     [sheet, ground, stageWidth],
   )
 

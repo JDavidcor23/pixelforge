@@ -36,6 +36,21 @@ describe('tabPreviewDraws', () => {
     expect(background[0].dy).toBe(AREA.h - 32 - 64)
   })
 
+  it('a theme with layers shows its far layer once (one moon), the other layers on the ground and no background band', () => {
+    const layers = [
+      { depth: 'near', w: 320, h: 128 },
+      { depth: 'far', w: 320, h: 180 },
+      { depth: 'mid', w: 320, h: 160 },
+    ] as const
+    const draws = tabPreviewDraws('theme', validThemeSheet(), AREA, [...layers])
+    const bySource = (source: string) => draws.filter((draw) => draw.source === source)
+
+    expect(draws.filter((draw) => draw.source !== 'sheet').map((draw) => draw.source)).toEqual(['far', 'mid', 'near'])
+    expect(bySource('far')).toEqual([{ source: 'far', src: { x: 92, y: 0, w: 136, h: 180 }, dx: 0, dy: 0, scale: 1 }])
+    expect(bySource('mid')[0].dy + 160).toBe(AREA.h - 32)
+    expect(bySource('sheet').every((draw) => draw.src.w === 32)).toBe(true)
+  })
+
   it('a story, a song and a sound have no picture: the tab draws a glyph instead', () => {
     expect(tabPreviewDraws('music', validThemeSheet(), AREA)).toEqual([])
     expect(tabPreviewDraws('story', validThemeSheet(), AREA)).toEqual([])

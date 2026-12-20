@@ -38,7 +38,9 @@ export const PART_DIM_OPACITY = 0.4
 /** The stage behind a character: ground rows under the hero and headroom (a fraction of the frame) above it. */
 export const HERO_STAGE = {
   GROUND_ROWS: 1,
-  HEADROOM_FRACTION: 0.75,
+  HEADROOM_FRACTION: 0.25,
+  /** The character stage is never taller than this, so the hero is seen whole without scrolling. */
+  MAX_HEIGHT_PX: 400,
 } as const
 
 export const WAVEFORM = {

@@ -1,7 +1,7 @@
 import { partOpacity, type WorldLayout, type WorldPart } from '@/build/showcase/world-layout'
 import { COLORS } from '@pixelforge/tokens/colors'
 import type { SheetRect } from '@/build/showcase/sheet-layout'
-import type { FrameRect } from '@/build/types/studio-assets.types'
+import type { FrameRect, ThemeLayerFile } from '@/build/types/studio-assets.types'
 
 export interface WorldCells {
   solid: SheetRect | null
@@ -12,6 +12,7 @@ export interface WorldCells {
 }
 
 export interface WorldLayerPicture {
+  file: ThemeLayerFile
   picture: HTMLImageElement
   scroll: number
 }
@@ -37,14 +38,22 @@ function tile(input: WorldDrawInput, cell: SheetRect | null, rects: SheetRect[])
   rects.forEach((rect) => context.drawImage(theme, cell.x, cell.y, cell.w, cell.h, rect.x * scale, rect.y * scale, rect.w * scale, rect.h * scale))
 }
 
-/** The sky is the top row of the `bg` cell's color, the way the game does it; the layers repeat sideways and drift at their own speed. */
+/**
+ * The sky is the top row of the `bg` cell's color, the way the game does it. The far layer is drawn once and still;
+ * the others repeat sideways and drift at their own speed.
+ */
 function drawBackground(input: WorldDrawInput): void {
   const { context, layout, scale, layers, theme, cells, drift } = input
   context.globalAlpha = partOpacity(input.active, 'background')
   if (layers.length > 0) {
-    layers.forEach(({ picture, scroll }, index) => {
-      const rect = layout.layers[index]?.rect
-      if (rect === undefined) return
+    layout.layers.forEach(({ file, rect, backdrop }) => {
+      const loaded = layers.find((layer) => layer.file === file)
+      if (loaded === undefined) return
+      const { picture, scroll } = loaded
+      if (backdrop) {
+        context.drawImage(picture, 0, 0, picture.naturalWidth, picture.naturalHeight, rect.x * scale, rect.y * scale, rect.w * scale, rect.h * scale)
+        return
+      }
       const pictureWidth = picture.naturalWidth * scale
       const offset = pictureWidth === 0 ? 0 : (drift * scroll * scale) % pictureWidth
       for (let x = -offset; x < rect.w * scale; x += pictureWidth) {

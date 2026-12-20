@@ -65,7 +65,7 @@ export function useWorldStage({ data, sheet, isVisible }: UseWorldStageParams) {
         skyColor,
         theme: image,
         cells,
-        layers: layerImages.map(({ picture, scroll }) => ({ picture, scroll })),
+        layers: layerImages.map(({ file, picture, scroll }) => ({ file, picture, scroll })),
         hero: character.image === null || frame === null ? null : { image: character.image, frame },
         active,
         drift,

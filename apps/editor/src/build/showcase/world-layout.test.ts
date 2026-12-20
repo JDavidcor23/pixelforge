@@ -43,18 +43,33 @@ describe('worldLayout', () => {
     expect(layout.background).toEqual({ x: 0, y: layout.floorY - 64, w: layout.width, h: 64 })
   })
 
-  it('with layers, they are drawn far to near, each as wide as the scene and standing on the floor, with its scroll factor', () => {
+  it('with layers, they are drawn far to near; the middle and near ones as wide as the scene, standing on the floor, with their scroll factor', () => {
     const layout = worldLayout({
       sheet: sheet(),
       hero,
       layers: [
         { file: 'layer-near.png', depth: 'near', scroll: 0.8, w: 512, h: 96 },
         { file: 'layer-far.png', depth: 'far', scroll: 0.2, w: 512, h: 160 },
+        { file: 'layer-mid.png', depth: 'mid', scroll: 0.4, w: 512, h: 128 },
       ],
     })
 
-    expect(layout.layers.map((layer) => layer.depth)).toEqual(['far', 'near'])
-    expect(layout.layers[0]).toMatchObject({ file: 'layer-far.png', scroll: 0.2, rect: { x: 0, y: layout.floorY - 160, w: layout.width, h: 160 } })
+    expect(layout.layers.map((layer) => layer.depth)).toEqual(['far', 'mid', 'near'])
+    expect(layout.layers[1]).toMatchObject({ file: 'layer-mid.png', scroll: 0.4, backdrop: false, rect: { x: 0, y: layout.floorY - 128, w: layout.width, h: 128 } })
+    expect(layout.layers[2].rect).toEqual({ x: 0, y: layout.floorY - 96, w: layout.width, h: 96 })
+  })
+
+  it('draws the far layer once over the whole scene, its top on the top edge, so its moon is never cut or repeated', () => {
+    const layout = worldLayout({ sheet: sheet(), hero, layers: [{ file: 'layer-far.png', depth: 'far', scroll: 0.1, w: 320, h: 180 }] })
+
+    expect(layout.width).toBe(320)
+    expect(layout.layers[0]).toMatchObject({ backdrop: true, rect: { x: 0, y: 0, w: 320, h: 180 } })
+  })
+
+  it('grows a far layer narrower than the scene by whole numbers and centers it; a short one rests on the floor', () => {
+    const [far] = worldLayout({ sheet: sheet(), hero, layers: [{ file: 'layer-far.png', depth: 'far', scroll: 0.1, w: 200, h: 60 }] }).layers
+
+    expect(far.rect).toEqual({ x: -40, y: 160 - 120, w: 400, h: 120 })
   })
 
   it('a theme missing a part simply leaves it out', () => {
