@@ -8,7 +8,13 @@ import {
   duplicateDefaultName,
   validateDuplicateName,
 } from './useTopBar.hook'
-import { DUPLICATE_ERRORS, DUPLICATE_NAME_SUFFIX, FILE_MENU_ENTRY_KIND, FILE_MENU_LABELS } from '@/constants/file-menu'
+import {
+  DUPLICATE_ERRORS,
+  DUPLICATE_NAME_SUFFIX,
+  FILE_MENU_ENTRY_KIND,
+  FILE_MENU_ITEM_IDS,
+  FILE_MENU_LABELS,
+} from '@/constants/file-menu'
 import type { FileMenuActions } from '@/types'
 
 const makeActions = (): FileMenuActions => ({
@@ -79,6 +85,47 @@ describe('buildFileMenuEntries', () => {
     selectByLabel(actions, FILE_MENU_LABELS.IMPORT_SPRITE_SHEET)
     expect(actions.openImportSpriteSheet).toHaveBeenCalledTimes(1)
     expect(actions.closeMenu).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('buildFileMenuEntries: Guardar en el juego', () => {
+  const kinds = (actions: FileMenuActions) => buildFileMenuEntries(actions).map((entry) => entry.id)
+
+  it('is absent for a sprite that did not come from the game', () => {
+    const entries = buildFileMenuEntries(makeActions())
+    expect(entries.some((entry) => entry.id === FILE_MENU_ITEM_IDS.SAVE_TO_GAME)).toBe(false)
+    expect(entries.some((entry) => entry.id === FILE_MENU_ITEM_IDS.SEPARATOR_GAME)).toBe(false)
+  })
+
+  it('is the last entry, after its own separator, for a linked sprite', () => {
+    const ids = kinds({ ...makeActions(), saveToGame: vi.fn() })
+    expect(ids.slice(-2)).toEqual([FILE_MENU_ITEM_IDS.SEPARATOR_GAME, FILE_MENU_ITEM_IDS.SAVE_TO_GAME])
+    expect(ids).toHaveLength(9)
+  })
+
+  it('saves to the game and closes the menu', () => {
+    const saveToGame = vi.fn()
+    const actions = { ...makeActions(), saveToGame }
+    selectByLabel(actions, FILE_MENU_LABELS.SAVE_TO_GAME)
+    expect(saveToGame).toHaveBeenCalledTimes(1)
+    expect(actions.closeMenu).toHaveBeenCalledTimes(1)
+  })
+
+  it('while a save runs it reads "Guardando…", is disabled and does nothing when selected', () => {
+    const saveToGame = vi.fn()
+    const actions = { ...makeActions(), saveToGame, isSavingToGame: true }
+    const entry = buildFileMenuEntries(actions).find((item) => item.id === FILE_MENU_ITEM_IDS.SAVE_TO_GAME)
+    if (!entry || entry.kind !== FILE_MENU_ENTRY_KIND.ITEM) throw new Error('missing save entry')
+    expect(entry.label).toBe(FILE_MENU_LABELS.SAVING_TO_GAME)
+    expect(entry.disabled).toBe(true)
+    entry.onSelect()
+    expect(saveToGame).not.toHaveBeenCalled()
+  })
+
+  it('leaves every other entry as it was (same ids, same labels)', () => {
+    const plain = buildFileMenuEntries(makeActions())
+    const linked = buildFileMenuEntries({ ...makeActions(), saveToGame: vi.fn() })
+    expect(linked.slice(0, plain.length)).toEqual(plain.map((entry) => expect.objectContaining({ id: entry.id, kind: entry.kind })))
   })
 })
 

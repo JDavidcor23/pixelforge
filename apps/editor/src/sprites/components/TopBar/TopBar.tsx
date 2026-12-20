@@ -8,6 +8,8 @@ import { AccountMenu } from './AccountMenu/AccountMenu'
 import { ImportSpriteSheetDialog } from './ImportSpriteSheetDialog/ImportSpriteSheetDialog'
 import { ImportErrorNotice } from './ImportErrorNotice/ImportErrorNotice'
 import { DuplicateDialog } from './DuplicateDialog/DuplicateDialog'
+import { GameLinkChip } from './GameLinkChip/GameLinkChip'
+import { GameSaveNotice } from './GameSaveNotice/GameSaveNotice'
 import { SPRITE_IMPORT_ACCEPT } from '@/constants'
 import { FILE_MENU_COPY, FILE_MENU_ENTRY_KIND } from '@/constants/file-menu'
 import { DISABLED_STATE, FOCUS_RING } from '@/constants/focus-ring'
@@ -22,6 +24,8 @@ const ICON_BUTTON = `flex size-7 items-center justify-center rounded text-muted 
 const MENU_TRIGGER = `flex items-center gap-1 rounded px-2 py-1 text-xs text-muted hover:bg-hover hover:text-ink aria-expanded:bg-hover aria-expanded:text-ink ${MOTION.PRESS} ${FOCUS_RING.SURFACE}`
 
 const MENU_ITEM = `flex w-full items-center px-3 py-2 text-left text-xs text-ink hover:bg-hover ${MOTION.COLORS}`
+
+const MENU_ITEM_DISABLED = 'pointer-events-none opacity-40'
 
 const RESET_LAYOUT_BUTTON = `flex items-center gap-1.5 rounded px-2 py-1 text-2xs text-muted hover:bg-hover hover:text-ink ${MOTION.PRESS} ${FOCUS_RING.SURFACE} ${DISABLED_STATE}`
 
@@ -45,6 +49,7 @@ export const TopBar = () => {
     handleImportFileSelected,
     importDialogProps,
     importFileErrorProps,
+    gameSaveNoticeProps,
   } = useTopBar()
 
   return (
@@ -76,7 +81,14 @@ export const TopBar = () => {
               entry.kind === FILE_MENU_ENTRY_KIND.SEPARATOR ? (
                 <div key={entry.id} role="separator" className="my-1 h-px bg-line-strong" />
               ) : (
-                <button key={entry.id} type="button" role="menuitem" onClick={entry.onSelect} className={MENU_ITEM}>
+                <button
+                  key={entry.id}
+                  type="button"
+                  role="menuitem"
+                  onClick={entry.onSelect}
+                  aria-disabled={entry.disabled || undefined}
+                  className={entry.disabled ? `${MENU_ITEM} ${MENU_ITEM_DISABLED}` : MENU_ITEM}
+                >
                   {entry.label}
                 </button>
               ),
@@ -105,6 +117,8 @@ export const TopBar = () => {
       <CanvasSizePopover />
 
       <span className={CHIP}>{frameCountLabel}</span>
+
+      <GameLinkChip />
 
       <SaveIndicator />
 
@@ -150,6 +164,7 @@ export const TopBar = () => {
       {duplicateDialogProps && <DuplicateDialog {...duplicateDialogProps} />}
       {importDialogProps && <ImportSpriteSheetDialog {...importDialogProps} />}
       {importFileErrorProps && <ImportErrorNotice {...importFileErrorProps} />}
+      {gameSaveNoticeProps && <GameSaveNotice {...gameSaveNoticeProps} />}
     </header>
   )
 }

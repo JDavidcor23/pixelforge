@@ -17,6 +17,8 @@ export const FILE_MENU_ITEM_IDS = {
   SEPARATOR_EXPORT: 'separator-export',
   EXPORT_FRAME: 'export-frame',
   EXPORT_SPRITE_SHEET: 'export-sprite-sheet',
+  SEPARATOR_GAME: 'separator-game',
+  SAVE_TO_GAME: 'save-to-game',
 } as const
 
 export const FILE_MENU_LABELS = {
@@ -25,6 +27,8 @@ export const FILE_MENU_LABELS = {
   IMPORT_SPRITE_SHEET: 'Import sprite sheet…',
   EXPORT_FRAME: 'Export current frame',
   EXPORT_SPRITE_SHEET: 'Export sprite sheet',
+  SAVE_TO_GAME: 'Guardar en el juego',
+  SAVING_TO_GAME: 'Guardando…',
 } as const
 
 /** Discriminant of a File menu row: an action, or a divider between groups. */
