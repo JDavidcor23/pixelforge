@@ -1,6 +1,12 @@
 import Phaser from 'phaser'
 
 import { BUILD_GAME, GAME_PLAYBACK, LEVEL_KEYS, LEVEL_SCENE, PLATFORMER } from '@/constants/build-game'
+import { COIN, COIN_COUNTER, RUNTIME_ART } from '@/constants/build-runtime'
+import { createEntityCollector, type EntityCollector } from '../entities/entity-collector'
+import { pickAnimState, pickFacing } from '../sprites/anim-state'
+import { detectPlayerJump } from '../sprites/motion-events'
+import { buildPlayerBody } from '../sprites/player-body'
+import { itemAnimationKey, pickPlatformFrame, pickRuntimeArt, type RuntimeArt } from './asset-loader'
 import { createCheckpointFlag, type CheckpointFlag } from './checkpoint-flag'
 import { createCheckpointTracker, type CheckpointTracker } from './checkpoints'
 import { gameBus } from './event-bus'
@@ -8,7 +14,9 @@ import { formatLevelLabel } from './level-label'
 import { toColor, toRgb } from './phaser-color'
 import { createLevelRules, type LevelRules } from './level-rules'
 import { createPlatformerController, type PlatformerController } from './platformer-controller'
-import type { Level, LevelPlayback, LevelRect, LevelSceneData } from '../types'
+import type { Level, LevelEntity, LevelPlayback, LevelPoint, LevelRect, LevelSceneData } from '../types'
+import type { LoadedPieces, PlayerBody } from '../types/runtime.types'
+import type { Facing, ThemeFrameName } from '../types/studio-assets.types'
 
 type Body = Phaser.Physics.Arcade.Body
 type KeyGroup = Phaser.Input.Keyboard.Key[]
@@ -21,10 +29,24 @@ function isAnyDown(keys: KeyGroup): boolean {
  * Plays one hand-made level. Started (and restarted) with `{ level }` by
  * `createGame`; movement feel and win/lose rules come from the pure
  * controller and rules modules, this class only wires them to Phaser.
+ * When the game carries approved studio art (`pieces`), the hero, the theme and the coins
+ * are drawn with it; every feature without its piece stays today's flat rectangle.
  */
 export class LevelScene extends Phaser.Scene {
   private level!: Level
-  private player!: Phaser.GameObjects.Rectangle
+  private player!: Phaser.GameObjects.Rectangle | Phaser.GameObjects.Sprite
+  /** The approved studio art this level is drawn with; each part is absent until its piece loaded. */
+  private pieces?: LoadedPieces
+  private art: RuntimeArt = {}
+  /** The hero sprite and the texture key its animations are named after, when the hero is a sprite. */
+  private hero?: { sprite: Phaser.GameObjects.Sprite; key: string; layout: PlayerBody }
+  private facing: Facing = 1
+  /** The vertical speed applied last frame, to spot the frame a jump starts. */
+  private lastVelocityY = 0
+  private background?: Phaser.GameObjects.TileSprite
+  private collector!: EntityCollector
+  private coinMarks: Phaser.GameObjects.GameObject[] = []
+  private coinCounter?: Phaser.GameObjects.Text
   private controller!: PlatformerController
   private rules!: LevelRules
   private tracker!: CheckpointTracker
@@ -41,6 +63,7 @@ export class LevelScene extends Phaser.Scene {
 
   init(data: LevelSceneData) {
     this.level = data.level
+    this.pieces = data.pieces
     this.playback = data.playback
     this.tracker = createCheckpointTracker(data.level, data.activatedCheckpoints)
   }
@@ -48,38 +71,45 @@ export class LevelScene extends Phaser.Scene {
   create() {
     const { level } = this
     this.isOver = false
+    this.art = this.withRegisteredTextures(pickRuntimeArt(this.pieces))
+    this.facing = 1
+    this.lastVelocityY = 0
     if (!this.playback) gameBus.events.emit('hud-changed', null)
     this.controller = createPlatformerController(PLATFORMER)
     this.rules = createLevelRules(level, gameBus.events)
 
+    this.drawBackground()
     const platforms = this.physics.add.staticGroup()
-    level.platforms.forEach((rect) => platforms.add(this.drawRect(rect, LEVEL_SCENE.PLATFORM_COLOR)))
-    level.hazards.forEach((rect) => this.drawRect(rect, LEVEL_SCENE.HAZARD_COLOR))
-    this.drawRect(level.goal, LEVEL_SCENE.GOAL_COLOR)
+    level.platforms.forEach((rect) => platforms.add(this.drawTile(rect, pickPlatformFrame(rect), LEVEL_SCENE.PLATFORM_COLOR)))
+    level.hazards.forEach((rect) => this.drawTile(rect, 'spikes', LEVEL_SCENE.HAZARD_COLOR))
+    this.drawGoal(level.goal)
 
     const reducedMotion = this.playback?.reducedMotion ?? false
     this.flags = (level.checkpoints ?? []).map((point, index) =>
       createCheckpointFlag(this, point, this.tracker.isActive(index), reducedMotion),
     )
 
+    this.spawnCoins(level.entities ?? [])
+
     const respawn = this.tracker.respawnPoint()
-    this.player = this.add.rectangle(
-      respawn.x,
-      respawn.y,
-      LEVEL_SCENE.PLAYER_WIDTH,
-      LEVEL_SCENE.PLAYER_HEIGHT,
-      toColor(LEVEL_SCENE.PLAYER_COLOR),
-    )
+    this.player = this.createPlayer(respawn)
     this.physics.add.existing(this.player)
     const body = this.player.body as Body
+    if (this.hero) {
+      const { layout } = this.hero
+      body.setSize(layout.width, layout.height, false)
+      body.setOffset(layout.offsetX, layout.offsetY)
+    }
     body.setCollideWorldBounds(true)
     body.setMaxVelocityY(LEVEL_SCENE.MAX_FALL_SPEED)
     this.physics.add.collider(this.player, platforms)
+    this.drawCoinCounter()
 
     // Walls on the sides and top only: the player can fall out of the bottom.
     this.physics.world.setBounds(0, 0, level.width, level.height, true, true, true, false)
     this.cameras.main.setBounds(0, 0, level.width, level.height)
-    this.cameras.main.startFollow(this.player, true)
+    // A sprite's y is its feet, the rectangle's is its center: follow the same point either way.
+    this.cameras.main.startFollow(this.player, true, 1, 1, 0, this.hero?.layout.spawnYOffset ?? 0)
 
     this.keys = {
       left: this.addKeys(LEVEL_KEYS.LEFT),
@@ -92,6 +122,7 @@ export class LevelScene extends Phaser.Scene {
 
   update(_time: number, delta: number) {
     if (this.isOver) return
+    this.scrollBackground()
     const body = this.player.body as Body
     const velocity = this.controller.step({
       deltaMs: delta,
@@ -103,10 +134,13 @@ export class LevelScene extends Phaser.Scene {
       velocityY: body.velocity.y,
     })
     body.setVelocity(velocity.velocityX, velocity.velocityY)
+    this.animate(velocity, body.blocked.down || body.touching.down)
 
     const outcome = this.rules.step({ x: body.x, y: body.y, width: body.width, height: body.height })
     if (outcome === 'playing') {
-      this.touchCheckpoints({ x: body.x, y: body.y, width: body.width, height: body.height })
+      const box = { x: body.x, y: body.y, width: body.width, height: body.height }
+      this.touchCheckpoints(box)
+      this.collectEntities(box)
       return
     }
 
@@ -116,6 +150,7 @@ export class LevelScene extends Phaser.Scene {
     if (outcome === 'died') {
       const data: LevelSceneData = {
         level: this.level,
+        pieces: this.pieces,
         playback: this.playback,
         activatedCheckpoints: this.tracker.activatedIndices(),
       }
@@ -124,6 +159,127 @@ export class LevelScene extends Phaser.Scene {
       this.showMessage(LEVEL_SCENE.COMPLETE_MESSAGE)
       if (this.playback && this.playback.hasNext) this.handOver(this.playback)
     }
+  }
+
+  /** Keeps only the art whose texture is really in the cache, so a missing one falls back to the rectangle. */
+  private withRegisteredTextures(art: RuntimeArt): RuntimeArt {
+    return {
+      ...(art.hero && this.textures.exists(art.hero.key) && { hero: art.hero }),
+      ...(art.theme && this.textures.exists(art.theme.key) && { theme: art.theme }),
+      ...(art.items && this.textures.exists(art.items.key) && { items: art.items }),
+    }
+  }
+
+  /** A themed level paints the sky and a slowly scrolling background; with no theme nothing changes. */
+  private drawBackground() {
+    this.background = undefined
+    const { theme } = this.art
+    if (!theme) return
+    this.cameras.main.setBackgroundColor(theme.piece.envelope.brief.skyColor)
+    if (theme.piece.sheet.frames.bg === undefined) return
+    this.background = this.add
+      .tileSprite(0, 0, BUILD_GAME.WIDTH, BUILD_GAME.HEIGHT, theme.key, 'bg')
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+  }
+
+  private scrollBackground() {
+    const camera = this.cameras.main
+    this.background?.setTilePosition(camera.scrollX * RUNTIME_ART.BACKGROUND_SCROLL_FACTOR, camera.scrollY * RUNTIME_ART.BACKGROUND_SCROLL_FACTOR)
+  }
+
+  /**
+   * The flat rectangle in its token color. With theme art for `frame` the tile repeats over the same box and the
+   * rectangle is hidden, not removed: it keeps the physics body, so collisions are exactly what they were.
+   */
+  private drawTile(rect: LevelRect, frame: ThemeFrameName, color: string) {
+    const flat = this.drawRect(rect, color)
+    const { theme } = this.art
+    if (theme?.piece.sheet.frames[frame]) {
+      this.add.tileSprite(rect.x, rect.y, rect.width, rect.height, theme.key, frame).setOrigin(0, 0)
+      flat.setVisible(false)
+    }
+    return flat
+  }
+
+  /** The goal tile is drawn once at the goal's size, not repeated. */
+  private drawGoal(goal: LevelRect) {
+    const flat = this.drawRect(goal, LEVEL_SCENE.GOAL_COLOR)
+    const { theme } = this.art
+    if (theme?.piece.sheet.frames.goal) {
+      this.add.image(goal.x, goal.y, theme.key, 'goal').setOrigin(0, 0).setDisplaySize(goal.width, goal.height)
+      flat.setVisible(false)
+    }
+  }
+
+  /** The hero as a sprite standing exactly where the rectangle's body was, or the rectangle without a hero piece. */
+  private createPlayer(respawn: LevelPoint): Phaser.GameObjects.Rectangle | Phaser.GameObjects.Sprite {
+    this.hero = undefined
+    const hero = this.art.hero
+    if (hero) {
+      const layout = buildPlayerBody(hero.piece.sheet)
+      const sprite = this.add
+        .sprite(respawn.x, respawn.y + layout.spawnYOffset, hero.key, 0)
+        .setOrigin(layout.originX, layout.originY)
+      this.hero = { sprite, key: hero.key, layout }
+      return sprite
+    }
+    return this.add.rectangle(
+      respawn.x,
+      respawn.y,
+      LEVEL_SCENE.PLAYER_WIDTH,
+      LEVEL_SCENE.PLAYER_HEIGHT,
+      toColor(LEVEL_SCENE.PLAYER_COLOR),
+    )
+  }
+
+  /** Announces a jump (the controller emits nothing) and plays the hero's motion for what the body is doing. */
+  private animate(velocity: { velocityX: number; velocityY: number }, grounded: boolean) {
+    if (detectPlayerJump({ vy: this.lastVelocityY }, { vy: velocity.velocityY })) gameBus.events.emit('player-jumped')
+    this.lastVelocityY = velocity.velocityY
+
+    if (!this.hero) return
+    const { sprite, key } = this.hero
+    this.facing = pickFacing(this.facing, velocity.velocityX)
+    sprite.setFlipX(this.facing === -1)
+    const motion = pickAnimState({ grounded, vx: velocity.velocityX, vy: velocity.velocityY })
+    const animation = this.anims.exists(`${key}:${motion}`) ? `${key}:${motion}` : `${key}:idle`
+    if (this.anims.exists(animation)) sprite.anims.play(animation, true)
+  }
+
+  /** Coins from the approved items art (its `spin` animation), or a small flat disc without it. */
+  private spawnCoins(entities: LevelEntity[]) {
+    this.collector = createEntityCollector(entities, gameBus.events, COIN.HIT_SIZE)
+    this.coinMarks = entities.map((entity) => this.drawCoin(entity))
+  }
+
+  /** The counter sits on top of everything else, in the corner of the canvas; a level without coins has none. */
+  private drawCoinCounter() {
+    this.coinCounter = undefined
+    if (this.collector.total('coin') === 0) return
+    this.coinCounter = this.add
+      .text(COIN_COUNTER.X, COIN_COUNTER.Y, this.counterText(), { font: COIN_COUNTER.FONT, color: COIN_COUNTER.COLOR })
+      .setScrollFactor(0)
+  }
+
+  private drawCoin(entity: LevelEntity): Phaser.GameObjects.GameObject {
+    const { items } = this.art
+    const animation = items && itemAnimationKey(items, COIN.ITEM_ID)
+    if (items && animation && this.anims.exists(animation)) {
+      return this.add.sprite(entity.x, entity.y, items.key, 0).play(animation)
+    }
+    return this.add.circle(entity.x, entity.y, COIN.FALLBACK_RADIUS, toColor(COIN.FALLBACK_COLOR))
+  }
+
+  private counterText(): string {
+    return `${COIN_COUNTER.LABEL} ${this.collector.collectedCount('coin')}/${this.collector.total('coin')}`
+  }
+
+  private collectEntities(player: LevelRect) {
+    const collected = this.collector.step(player)
+    if (collected.length === 0) return
+    collected.forEach((index) => this.coinMarks[index].destroy())
+    this.coinCounter?.setText(this.counterText())
   }
 
   private enterGameLevel(playback: LevelPlayback) {

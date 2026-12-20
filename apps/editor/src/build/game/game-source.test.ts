@@ -52,6 +52,55 @@ describe('loadBuildSource', () => {
     expect(result).toMatchObject({ kind: 'game', loaded: { game: { title: 'G' }, levels: [{ name: 'One' }] } })
   })
 
+  it('tells the game where its files are served from', async () => {
+    const files = {
+      '/games/g/game.json': { title: 'G', levels: [{ id: 'a', url: 'levels/a.json' }] },
+      '/games/g/levels/a.json': LEVEL_JSON,
+    }
+
+    const result = await loadBuildSource({ kind: 'game', url: '/games/g/game.json' }, fetchOf(files))
+
+    expect(result).toMatchObject({ kind: 'game', loaded: { baseUrl: '/games/g' } })
+  })
+
+  it('carries the asset revisions of a published manifest and leaves out what is malformed', async () => {
+    const files = {
+      '/games/g/game.json': { title: 'G', levels: [{ id: 'a', url: 'levels/a.json' }], assetRevisions: { 'character/hero': 3, 'theme/forest': 0, nonsense: 1 } },
+      '/games/g/levels/a.json': LEVEL_JSON,
+    }
+
+    const result = await loadBuildSource({ kind: 'game', url: '/games/g/game.json' }, fetchOf(files))
+
+    expect(result).toMatchObject({ kind: 'game', loaded: { assetRevisions: { 'character/hero': 3 } } })
+  })
+
+  it('adds no asset revisions to a manifest that has none, so an unpublished game loads exactly as before', async () => {
+    const files = {
+      '/games/g/game.json': { title: 'G', levels: [{ id: 'a', url: 'levels/a.json' }] },
+      '/games/g/levels/a.json': LEVEL_JSON,
+    }
+
+    const result = await loadBuildSource({ kind: 'game', url: '/games/g/game.json' }, fetchOf(files))
+
+    expect(result.kind === 'game' && Object.keys(result.loaded)).not.toContain('assetRevisions')
+  })
+
+  it('reads the manifest once, not once more for its revisions', async () => {
+    const urls: string[] = []
+    const files = {
+      '/games/g/game.json': { title: 'G', levels: [{ id: 'a', url: 'levels/a.json' }], assetRevisions: { 'character/hero': 1 } },
+      '/games/g/levels/a.json': LEVEL_JSON,
+    }
+    const fetchFn = fetchOf(files)
+
+    await loadBuildSource({ kind: 'game', url: '/games/g/game.json' }, async (url) => {
+      urls.push(url)
+      return fetchFn(url)
+    })
+
+    expect(urls.filter((url) => url === '/games/g/game.json')).toHaveLength(1)
+  })
+
   it('reports a missing game with the failing path', async () => {
     const result = await loadBuildSource({ kind: 'game', url: '/games/nope/game.json' }, fetchOf({}))
 
