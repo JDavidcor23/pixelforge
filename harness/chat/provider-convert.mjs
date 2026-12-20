@@ -9,7 +9,7 @@ import { ART_LIMITS, FORMAT_VERSION, PIECE_FILE, THEME_FRAME_NAMES, THEME_LAYER_
 import { PROVIDER_PROFILE } from '../../scripts/pf/art/provider-profile.ts'
 import { decodePng, encodePng } from '../../scripts/pf/lib/png.ts'
 import { itemAnimationNames, itemGroups, themeSlots } from '../../scripts/pf/lib/draw-plan.ts'
-import { alphaBounds, blankImage, clearSky, crop, fitInside, paste, quantize, resizeNearest, snapAlpha } from './provider-pixels.mjs'
+import { alphaBounds, blankImage, clearSky, crop, fillBars, fitInside, paste, quantize, resizeNearest, snapAlpha } from './provider-pixels.mjs'
 
 const LAYER_FALLBACK_COLORS = 64
 const MS_PER_SECOND = 1000
@@ -211,9 +211,10 @@ function convertTheme(request, results) {
     goal: fillRect(first(slots.goal, 'la meta'), THEME_TILE_SIZES.goal, 'la meta'),
   }
   // Only the far layer keeps a sky: the provider paints one behind the others too, and it would hide every layer behind.
+  // The far sky loses the flat bars the provider sometimes pads it with.
   const layerImage = (depth) => {
     const image = first(slots.layers[depth], `el fondo "${depth}"`)
-    return depth === SKY_LAYER ? image : clearSky(image)
+    return depth === SKY_LAYER ? fillBars(image) : clearSky(image)
   }
   const layers = THEME_LAYER_DEPTHS.flatMap((depth) => (slots.layers[depth] === undefined ? [] : [{ depth, image: layerImage(depth) }]))
   if (layers.length === 0) fail('El tema no tiene ningún fondo dibujado.')

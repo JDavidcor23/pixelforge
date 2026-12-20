@@ -228,6 +228,42 @@ describe('provider art converted to a theme', () => {
     assert.equal(alphaAt('layer-far.png', 0, 0), 255, 'the far layer keeps its sky')
   })
 
+  it('paints over the flat bars the provider pads the far scene with, top and bottom, with the sky next to them', () => {
+    // A far scene letterboxed like a film: 4 rows of one near-black color on top and bottom, a blue sky with a moon between.
+    const W = 64
+    const H = 32
+    const BAR = [16, 13, 15]
+    const SKY = [15, 45, 94]
+    const far = { width: W, height: H, data: new Uint8Array(W * H * 4) }
+    for (let y = 0; y < H; y += 1) {
+      for (let x = 0; x < W; x += 1) {
+        const isBar = y < 4 || y >= 28
+        const isMoon = x >= 30 && x < 34 && y >= 10 && y < 14
+        far.data.set([...(isBar ? BAR : isMoon ? [250, 250, 240] : SKY), 255], (y * W + x) * 4)
+      }
+    }
+    const withBars = results.map((result, index) => (index === 4 ? { images: [encodePng(far)] } : result))
+    const image = decodePng(convertDrawing({ kind: 'theme', request, results: withBars }).files['layer-far.png'])
+    const rgbAt = (x, y) => [...image.data.slice((y * image.width + x) * 4, (y * image.width + x) * 4 + 3)]
+
+    assert.deepEqual(rgbAt(0, 0), SKY, 'the top bar became sky')
+    assert.deepEqual(rgbAt(image.width - 1, image.height - 1), SKY, 'the bottom bar became sky')
+    assert.deepEqual(rgbAt(Math.floor(image.width / 2), Math.floor(image.height * 0.375)), [250, 250, 240], 'the moon stays')
+  })
+
+  it('leaves a far scene whose flat top blends into its sky as it is', () => {
+    const W = 64
+    const H = 32
+    const far = { width: W, height: H, data: new Uint8Array(W * H * 4) }
+    for (let y = 0; y < H; y += 1) {
+      for (let x = 0; x < W; x += 1) far.data.set([15, 45, y < 6 ? 94 : 94 + (y - 6), 255], (y * W + x) * 4)
+    }
+    const withFlatTop = results.map((result, index) => (index === 4 ? { images: [encodePng(far)] } : result))
+    const image = decodePng(convertDrawing({ kind: 'theme', request, results: withFlatTop }).files['layer-far.png'])
+
+    assert.deepEqual([...image.data.slice(0, 3)], [15, 45, 94])
+  })
+
   it('says which tile it could not use when the tileset has no solid tile', () => {
     const empty = { tiles: [tile('none', encodePng({ width: 32, height: 32, data: new Uint8Array(32 * 32 * 4) }))] }
     assert.throws(

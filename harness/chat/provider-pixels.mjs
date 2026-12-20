@@ -228,3 +228,67 @@ export function clearSky(image) {
   })
   return out
 }
+
+/** A bar is at least this many rows; a band taller than this share of the picture is the picture itself. */
+const MIN_BAR_ROWS = 2
+const MAX_BAR_SHARE = 0.25
+
+/** True when every pixel of row `y` has exactly the color of the row's first pixel. */
+function isFlatRow(data, width, y) {
+  const first = y * width * CHANNELS
+  for (let x = 1; x < width; x += 1) {
+    const at = first + x * CHANNELS
+    for (let channel = 0; channel < CHANNELS; channel += 1) if (data[at + channel] !== data[first + channel]) return false
+  }
+  return true
+}
+
+/** The offset of a pixel with the row's most common color. */
+function commonPixel(data, width, y) {
+  const counts = new Map()
+  let best = y * width * CHANNELS
+  let bestCount = 0
+  for (let x = 0; x < width; x += 1) {
+    const at = (y * width + x) * CHANNELS
+    const key = colorKey(data, at)
+    const count = (counts.get(key) ?? 0) + 1
+    counts.set(key, count)
+    if (count > bestCount) {
+      best = at
+      bestCount = count
+    }
+  }
+  return best
+}
+
+/**
+ * The provider sometimes pads a wide scene with rows of one flat color at the top and bottom, like a letterboxed
+ * film. Each such band, when its color clearly differs from the picture next to it, takes the most common color of
+ * that next row, so the sky reaches the edge. A flat top that blends into the sky is left as it is.
+ */
+export function fillBars(image) {
+  const { width, height } = image
+  const data = new Uint8Array(image.data)
+  const bandFrom = (start, step) => {
+    let rows = 0
+    for (let y = start; y >= 0 && y < height && isFlatRow(data, width, y); y += step) {
+      if (rgbDistance(data, y * width * CHANNELS, start * width * CHANNELS) !== 0) break
+      rows += 1
+    }
+    return rows
+  }
+  const fill = (start, step) => {
+    const rows = bandFrom(start, step)
+    if (rows < MIN_BAR_ROWS || rows > height * MAX_BAR_SHARE) return
+    const next = start + rows * step
+    const source = commonPixel(data, width, next)
+    if (rgbDistance(data, start * width * CHANNELS, source) < SKY_STEP) return
+    const color = data.slice(source, source + CHANNELS)
+    for (let row = 0, y = start; row < rows; row += 1, y += step) {
+      for (let x = 0; x < width; x += 1) data.set(color, (y * width + x) * CHANNELS)
+    }
+  }
+  fill(0, 1)
+  fill(height - 1, -1)
+  return { width, height, data }
+}
