@@ -43,6 +43,13 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       out({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't2', is_error: marker[1] === 'ERR', content: `{"ok":true}\n${line}\n` }] } })
     }
   }
+  // `QUOTE character/hero 1` makes a successful `pf quote` tool result: the marker that asks the bridge to price a draft.
+  const quote = /QUOTE (\S+) (\d+)/.exec(text)
+  if (quote) {
+    const line = `PIXELFORGE_SHOWCASE ${JSON.stringify({ needs: 'spend', piece: quote[1], version: Number(quote[2]) })}`
+    out({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't3', name: 'Bash', input: { command: 'pf quote' } }] } })
+    out({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't3', content: `${line}\n` }] } })
+  }
   const finish = () => {
     out({ type: 'assistant', message: { content: [{ type: 'text', text: `echo: ${text}` }] } })
     out({ type: 'result', subtype: 'success', is_error: false, num_turns: 1, result: `echo: ${text}` })
