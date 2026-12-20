@@ -458,12 +458,9 @@ describe('studio chat bridge: pieces and approvals', () => {
     await stop()
   })
 
-  it('answers /writeback through the guards and says it is not available yet', async () => {
+  it('puts /writeback behind the same origin and content-type guards (the route itself: writeback.test.mjs)', async () => {
     await start()
     const body = { actionId: 'w1', piece: 'character/hero', baseVersion: 1, edit: { kind: 'sheet', pngBase64: 'AAAA' } }
-    const unavailable = await postJson(ctx.port, '/writeback', body)
-    assert.equal(unavailable.status, 501)
-    assert.deepEqual(json(unavailable), { ok: false, error: 'not_available' })
     assert.equal((await postJson(ctx.port, '/writeback', body, { origin: 'https://evil.example' })).status, 403)
     assert.equal((await raw(ctx.port, { method: 'POST', target: '/writeback', body: 'x', headers: { 'Content-Type': 'text/plain' } })).status, 415)
     await stop()

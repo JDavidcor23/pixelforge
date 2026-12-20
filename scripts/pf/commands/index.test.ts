@@ -113,20 +113,16 @@ describe('pf dispatcher', () => {
   })
 })
 
-describe('commands that are not built yet', () => {
-  for (const name of ['art', 'propose', 'status']) {
-    it(`pf ${name} says so and exits 2, whatever its arguments`, () => {
-      for (const args of [[], ['bake', 'character/hero'], ['--version', '2']]) {
-        const run = pf(workDir(), name, ...args)
+describe('the piece commands', () => {
+  it('art, propose and status are registered, and none of them is a placeholder any more', () => {
+    for (const name of ['art', 'propose', 'status']) {
+      assert.ok(PF_COMMAND_NAMES.includes(name as (typeof PF_COMMAND_NAMES)[number]), name)
+      const run = pf(workDir(), name)
+      assert.doesNotMatch(run.stderr, /is not available yet/, name)
+    }
+  })
 
-        assert.equal(run.stdout, '', `${name} ${args.join(' ')}`)
-        assert.equal(run.stderr, `pf ${name} is not available yet\n`, `${name} ${args.join(' ')}`)
-        assert.equal(run.code, 2, `${name} ${args.join(' ')}`)
-      }
-    })
-  }
-
-  it('the usage line does not change: it still lists only the commands that work', () => {
+  it('the usage line for an unknown command does not change', () => {
     assert.equal(pf(workDir(), 'frobnicate').stderr, USAGE)
   })
 })
@@ -138,15 +134,20 @@ describe('piece checkers', () => {
     for (const kind of PIECE_KINDS) assert.equal(typeof PIECE_CHECKERS[kind], 'function', kind)
   })
 
-  it('each checker passes a valid envelope of its own kind and refuses one of another kind', () => {
+  // A valid piece of each kind needs its own data files (sheet, song, sfx); each kind's checker
+  // test (scripts/pf/checkers/<kind>.test.ts) proves it passes. Here: no checker accepts another kind.
+  it('each checker refuses an envelope of another kind', () => {
     for (const kind of PIECE_KINDS) {
       const other = kind === 'story' ? 'music' : 'story'
       const dir = workDir()
-      writeFileSync(path.join(dir, 'piece.json'), JSON.stringify(validPiece(kind)))
-      assert.equal(PIECE_CHECKERS[kind](dir).ok, true, `${kind} passes its own envelope`)
-
       writeFileSync(path.join(dir, 'piece.json'), JSON.stringify(validPiece(other)))
       assert.equal(PIECE_CHECKERS[kind](dir).ok, false, `${kind} refuses a ${other} envelope`)
     }
+  })
+
+  it('the story checker, which needs no data file, passes a valid story envelope', () => {
+    const dir = workDir()
+    writeFileSync(path.join(dir, 'piece.json'), JSON.stringify(validPiece('story')))
+    assert.equal(PIECE_CHECKERS.story(dir).ok, true)
   })
 })
