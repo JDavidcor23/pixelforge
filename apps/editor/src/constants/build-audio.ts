@@ -80,4 +80,6 @@ export const SFX_LIMITS = {
 export const MUSIC_LIMITS = {
   /** A rendered peak at or over this clips. */
   MAX_PEAK: 1,
+  /** A rendered peak under this is silence. */
+  MIN_PEAK: 0.01,
 } as const

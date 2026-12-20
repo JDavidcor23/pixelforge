@@ -1,4 +1,3 @@
-import { LOOP_SEAM } from '@/constants/build-audio'
 import type { SongChannelName, SongSpec } from '../types/studio-assets.types'
 import type { RenderedSong } from './chip-synth'
 import { collectNotes } from './song-notes'
@@ -49,9 +48,4 @@ export function seamJump(rendered: RenderedSong): number {
   const last = rendered.samples[rendered.loopEndSample - 1] ?? 0
   const first = rendered.samples[rendered.loopStartSample] ?? 0
   return Math.abs(first - last)
-}
-
-/** True when the loop seam would be heard as a click. */
-export function hasSeamClick(rendered: RenderedSong): boolean {
-  return seamJump(rendered) >= LOOP_SEAM.MAX_JUMP
 }
