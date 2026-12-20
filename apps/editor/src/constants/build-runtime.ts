@@ -33,3 +33,82 @@ export const COIN_COUNTER = {
   COLOR: COLORS.TEXT.INK,
   LABEL: 'Monedas',
 } as const
+
+/** Parallax layers of a theme (`sheet.json` `layers`). Layers stand on the floor line and scroll at their own `scroll` share. */
+export const PARALLAX = {
+  /** Share of the horizon haze laid over each depth, so far layers read lighter and farther; the nearest has none. */
+  HAZE_ALPHA: { far: 0.4, mid: 0.2, near: 0 },
+  /** Two edge columns count as the same seam when at least this share of their pixels match. */
+  SEAMLESS_MIN_MATCH: 0.95,
+  /** A layer that is not seamless repeats as its image followed by its mirror, so this many times as wide. */
+  MIRRORED_WIDTH_FACTOR: 2,
+  /** Texture key suffixes: `<theme key>:layer-<depth>` and `<layer key>:mirrored`. */
+  KEY_PREFIX: 'layer-',
+  MIRRORED_SUFFIX: ':mirrored',
+  /** Scene depths, all behind the level (platforms and the player are at 0). */
+  DEPTH_BASE: -100,
+  DEPTH_STEP: 2,
+} as const
+
+/** The sky: horizontal bands from the sky color at the top to a lighter horizon color at the floor line. */
+export const SKY = {
+  BAND_COUNT: 12,
+  /** How far the horizon is mixed toward white, 0 to 1. */
+  HORIZON_LIGHTEN: 0.35,
+  DEPTH: -110,
+} as const
+
+/** Lights: the goal lantern's halo and the warm pool it throws on the ground. */
+export const LIGHT = {
+  COLOR: COLORS.TRACK.VOICE,
+  HALO_RADIUS: 40,
+  HALO_RINGS: 6,
+  HALO_PEAK_ALPHA: 0.5,
+  /** Where the lantern sits on the goal tile, from its top (0) to its foot (1). */
+  LANTERN_HEIGHT_SHARE: 0.3,
+  POOL_RADIUS: 36,
+  POOL_RINGS: 4,
+  POOL_PEAK_ALPHA: 0.35,
+  /** How flat the pool is: its height as a share of its width. */
+  POOL_FLATTEN: 0.25,
+  /** The halo breathes between these alphas of its normal one. */
+  BREATH_MIN: 0.75,
+  BREATH_MS: 1800,
+} as const
+
+/** A few slow motes drifting up across the view, in screen space. */
+export const AMBIENT = {
+  COUNT: 18,
+  SEED: 7,
+  COLOR: COLORS.TRACK.VOICE,
+  SIZE_MIN: 1,
+  SIZE_MAX: 2,
+  /** Rising speed in px per second. */
+  SPEED_MIN: 6,
+  SPEED_MAX: 16,
+  SWAY_MIN: 3,
+  SWAY_MAX: 9,
+  /** Radians per second of the side-to-side sway. */
+  SWAY_RATE_MIN: 0.4,
+  SWAY_RATE_MAX: 1.1,
+  ALPHA_MIN: 0.25,
+  ALPHA_MAX: 0.7,
+  MS_PER_SECOND: 1000,
+  DEPTH: 5,
+} as const
+
+/** Coins bob around their spot and throw a small shadow on the ground under them. */
+export const COIN_MOTION = {
+  BOB_AMPLITUDE: 3,
+  BOB_MS: 900,
+  /** Each coin starts a little later than the one before, so a row of coins does not move as one. */
+  BOB_STAGGER_MS: 140,
+  /** No shadow when the ground is farther below than this. */
+  SHADOW_MAX_HEIGHT: 80,
+  SHADOW_WIDTH: 10,
+  SHADOW_MIN_WIDTH: 4,
+  SHADOW_HEIGHT: 3,
+  SHADOW_ALPHA: 0.35,
+  SHADOW_MIN_ALPHA: 0.12,
+  SHADOW_COLOR: COLORS.SURFACE.BASE,
+} as const

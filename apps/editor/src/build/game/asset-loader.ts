@@ -4,11 +4,13 @@ import { RUNTIME_ART } from '@/constants/build-runtime'
 import { SHEET_PIECE_KINDS } from '@/constants/studio-assets'
 import { loadPiece, type FetchJson } from '../assets/load-piece'
 import { formatPieceId, parsePieceId } from '../assets/piece-id'
+import { pieceFileUrl } from '../assets/piece-url'
 import { isObject } from '../level/read-fields'
 import { staleTextureKeys, textureKey } from '../sprites/texture-keys'
 import type { GameManifest, LevelRect, LoadedGame } from '../types'
 import type { LoadedGameWithAssets, LoadedPieces, TextureSink, TextureSource } from '../types/runtime.types'
 import type { AnimatedSheetSpec, LoadedPiece, LoadedSheetPiece, LoadedThemePiece, PieceKind, ThemeFrameName } from '../types/studio-assets.types'
+import { themeLayerKey, themeLayerTextureKeys } from './parallax-layout'
 
 /** One piece a game needs, at the revision its published manifest names. */
 export interface PlannedLoad {
@@ -98,8 +100,27 @@ export function planSheetAnimations(key: string, sheet: AnimatedSheetSpec): Anim
   }))
 }
 
+/**
+ * Registers the parallax layer images of a theme, each under `<theme key>:layer-<depth>`. A layer that is not listed in
+ * the piece's files or cannot be decoded is reported and left out; the theme and its other layers stay.
+ */
+async function registerThemeLayers(piece: LoadedThemePiece, key: string, baseUrl: string, deps: AssetLoadDeps): Promise<void> {
+  const pieceId = formatPieceId(piece.kind, piece.id)
+  await Promise.all(
+    (piece.sheet.layers ?? []).map(async (layer) => {
+      try {
+        if (!piece.envelope.files.includes(layer.file)) throw new Error(`does not list ${layer.file} in its files`)
+        const image = await deps.loadImage(pieceFileUrl(baseUrl, piece.kind, piece.id, layer.file, piece.revision))
+        deps.sink.addImage(themeLayerKey(key, layer.depth), image)
+      } catch (error) {
+        deps.report(`${pieceId}: ${layer.file} ${error instanceof Error ? error.message : String(error)}`)
+      }
+    }),
+  )
+}
+
 /** Registers the image of a sheet piece under its key; resolves to that key, or `null` for a piece with no image. */
-async function registerTextures(piece: LoadedPiece, deps: AssetLoadDeps): Promise<string | null> {
+async function registerTextures(piece: LoadedPiece, baseUrl: string, deps: AssetLoadDeps): Promise<string | null> {
   if (piece.kind === 'music' || piece.kind === 'sfx' || piece.kind === 'story') return null
   const key = textureKey(piece.kind, piece.id, piece.revision)
   if (deps.sink.has(key)) return key
@@ -120,6 +141,7 @@ async function registerTextures(piece: LoadedPiece, deps: AssetLoadDeps): Promis
     if (deps.sink.has(key)) deps.sink.remove(key)
     throw error
   }
+  if (piece.kind === 'theme') await registerThemeLayers(piece, key, baseUrl, deps)
   return key
 }
 
@@ -137,7 +159,7 @@ async function loadOne(baseUrl: string, planned: PlannedLoad, deps: AssetLoadDep
     return null
   }
   try {
-    return { pieceId, piece: loaded.piece, key: await registerTextures(loaded.piece, deps) }
+    return { pieceId, piece: loaded.piece, key: await registerTextures(loaded.piece, baseUrl, deps) }
   } catch (error) {
     deps.report(`${pieceId}: ${error instanceof Error ? error.message : String(error)}`)
     return null
@@ -159,6 +181,9 @@ export async function loadGamePieces(
   const wanted = planned.filter((load) => isSheetKind(load.kind)).map((load) => textureKey(load.kind, load.id, load.revision))
   for (const key of staleTextureKeys(deps.previousKeys ?? [], wanted)) {
     if (deps.sink.has(key)) deps.sink.remove(key)
+    themeLayerTextureKeys(key).forEach((layerKey) => {
+      if (deps.sink.has(layerKey)) deps.sink.remove(layerKey)
+    })
   }
 
   const outcomes = (await Promise.all(planned.map((load) => loadOne(baseUrl, load, deps)))).filter((outcome) => outcome !== null)
