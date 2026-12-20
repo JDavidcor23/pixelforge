@@ -541,6 +541,26 @@ Acceptance (observable, not visual): `node scripts/pf/pf.mjs check apps/editor/p
 
 Security-sensitive: `resolvePieceFile`, `hashPieceDir` and `readApprovals` (path and integrity), `parse-game.ts` (public manifest).
 
+### U0 as built (commits 51a0085..6385296): read before building on it
+
+Where the code now differs from the text above. The code wins.
+1. `LevelSceneData` stays in `build/types/index.ts` (it gained `pieces?: LoadedPieces`); `runtime.types.ts` re-exports it plus `LoadedPieces`, `PlayerBody`, `TextureSink`, `TextureSource`.
+2. `LEVEL_GRID.GLYPH.COIN = 'o'` exists, but `compile-grid.ts` builds its known-glyph set from `Object.values(GLYPH)`, so `o` compiles as air until U5 handles it. Reserved glyphs live in `LEVEL_GRID.RESERVED_GLYPHS` and still fail as unknown.
+3. `StudioBridgeEvent` is split into `StudioChatEvent` (what `chat-state.ts` and `ChatAction` handle) and `StudioPipelineEvent` (`showcase`, `piece-status`); `openEvents` takes an optional third callback for pipeline events.
+4. `pf` shared helpers (`print`, `checkFile`, `readIfExists`, `isManifest`) are exported from `scripts/pf/commands/check.ts`; `PF_USAGE` and `main` are in `commands/index.ts`; `pf.ts` re-exports `main`. The usage line does not list the new commands yet (the owning unit adds its line).
+5. The new bridge routes are `STUDIO_ASSET_PATHS` in `constants/studio-assets.ts` (not `STUDIO_BRIDGE_PATHS` in `build-screen.ts`).
+6. `hashPieceDir` ignores `.DS_Store`.
+7. `foldApprovals(pieceFacts[], approvalRecords[])`: `request_changes` on the approved version withdraws it and falls back to the previous approval; a rolled-back version is `superseded`; a record whose hash differs from the folder is void and the version is `tampered`.
+8. `readApprovals` returns validated, seq-sorted records, keeps the first record of a repeated `actionId`, and returns `null` only when the log file is missing.
+9. `StudioBridgeState.pieces` is optional; `parseBridgeState` omits it when absent.
+10. `loadPiece` has an extra failure `invalid_locator`, does not compare revision to the envelope version, and expects `pf preview` to publish `piece.json` next to the files listed in `files` (U6 must copy it).
+11. `parseSheet(input, kind)`: a theme sheet may name any subset of the five rectangles; the theme checker (U3) must require the full set.
+12. `parseGame` also rejects a `music.levels` key that is not a level of the manifest and any `music` key other than `title` or `levels`.
+13. Event payloads: `item-collected` is `{kind, collected}`, `level-started` is `{levelId: string | null}`.
+14. `AudioViewer` props are `{piece: PieceSummary, version}`.
+15. `buildGameAssetHref` sends sheet kinds to `/sprites` and `sfx` to `/sounds`.
+16. Test runners: `pnpm run test:pf` and `pnpm run test:harness` exist at the root (node `--import ./scripts/pf/register-hooks.mjs --test`). A shell hook blocks any Bash command whose text contains the referee glob for root script tests; edit `package.json` with the Edit tool if ever needed.
+
 ### U1. Bridge: showcase, approvals, assets
 
 Goal: the bridge side of section 4 except write-back. Specs: S4, S5, S6.
