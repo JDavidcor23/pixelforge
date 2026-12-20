@@ -1,20 +1,28 @@
 import Phaser from 'phaser'
 
 import { BUILD_GAME, GAME_PLAYBACK, LEVEL_KEYS, LEVEL_SCENE, PLATFORMER } from '@/constants/build-game'
-import { COIN, COIN_COUNTER, RUNTIME_ART } from '@/constants/build-runtime'
+import { COIN, COIN_COUNTER, RUNTIME_ART, SKY } from '@/constants/build-runtime'
+import { THEME_LAYER_DEPTHS } from '@/constants/studio-assets'
 import { createEntityCollector, type EntityCollector } from '../entities/entity-collector'
 import { pickAnimState, pickFacing } from '../sprites/anim-state'
 import { detectPlayerJump } from '../sprites/motion-events'
 import { buildPlayerBody } from '../sprites/player-body'
+import { createAmbientParticles, type AmbientParticles } from './ambient-draw'
 import { itemAnimationKey, pickPlatformFrame, pickRuntimeArt, type RuntimeArt } from './asset-loader'
+import { bobCoin, drawCoinShadow } from './coin-draw'
 import { coinHud } from './coin-hud'
 import { createCheckpointFlag, type CheckpointFlag } from './checkpoint-flag'
 import { createCheckpointTracker, type CheckpointTracker } from './checkpoints'
 import { gameBus } from './event-bus'
 import { formatLevelLabel } from './level-label'
+import { drawGoalLight } from './light-draw'
+import { drawParallaxLayers, type ParallaxLayers } from './parallax-draw'
+import { pickBackground, themeLayerKey } from './parallax-layout'
 import { toColor, toRgb } from './phaser-color'
 import { createLevelRules, type LevelRules } from './level-rules'
 import { createPlatformerController, type PlatformerController } from './platformer-controller'
+import { drawSky } from './sky-draw'
+import { lightenHex, skyBands } from './sky-gradient'
 import { findFloorLine, layoutBackground, mostCommonColor } from './theme-layout'
 import type { Level, LevelEntity, LevelPlayback, LevelPoint, LevelRect, LevelSceneData } from '../types'
 import type { LoadedPieces, PlayerBody } from '../types/runtime.types'
@@ -46,8 +54,12 @@ export class LevelScene extends Phaser.Scene {
   /** The vertical speed applied last frame, to spot the frame a jump starts. */
   private lastVelocityY = 0
   private background?: Phaser.GameObjects.TileSprite
+  /** The theme's parallax layers, when its sheet has them and at least one loaded. */
+  private parallax?: ParallaxLayers
+  private ambient?: AmbientParticles
   private collector!: EntityCollector
   private coinMarks: Phaser.GameObjects.GameObject[] = []
+  private coinShadows: (Phaser.GameObjects.GameObject | undefined)[] = []
   private coinCounter?: Phaser.GameObjects.Text
   private controller!: PlatformerController
   private rules!: LevelRules
@@ -87,11 +99,13 @@ export class LevelScene extends Phaser.Scene {
     this.drawGoal(level.goal)
 
     const reducedMotion = this.playback?.reducedMotion ?? false
+    if (this.art.theme?.piece.sheet.frames.goal) drawGoalLight(this, level.goal, reducedMotion)
     this.flags = (level.checkpoints ?? []).map((point, index) =>
       createCheckpointFlag(this, point, this.tracker.isActive(index), reducedMotion),
     )
 
-    this.spawnCoins(level.entities ?? [])
+    this.spawnCoins(level.entities ?? [], reducedMotion)
+    this.ambient = this.art.theme ? createAmbientParticles(this, reducedMotion) : undefined
 
     const respawn = this.tracker.respawnPoint()
     this.player = this.createPlayer(respawn)
@@ -122,9 +136,10 @@ export class LevelScene extends Phaser.Scene {
     if (this.playback) this.enterGameLevel(this.playback)
   }
 
-  update(_time: number, delta: number) {
+  update(time: number, delta: number) {
     if (this.isOver) return
     this.scrollBackground()
+    this.ambient?.update(time)
     const body = this.player.body as Body
     const velocity = this.controller.step({
       deltaMs: delta,
@@ -173,21 +188,25 @@ export class LevelScene extends Phaser.Scene {
   }
 
   /**
-   * A themed level paints the sky and a skyline that stands on the floor and scrolls slowly sideways; with no theme
-   * nothing changes. The sky is the cell's top-row color and a pit shows its bottom-row color, so the cell never
+   * A themed level paints a sky that fades toward a lighter horizon, then either the theme's parallax layers (far to
+   * near, each at its own scroll) or the single skyline band, all standing on the floor line; with no theme nothing
+   * changes. The sky starts as the cell's top-row color and a pit shows its bottom-row color, so the cell never
    * repeats upward or downward.
    */
   private drawBackground(level: Level) {
     this.background = undefined
+    this.parallax = undefined
     const { theme } = this.art
     if (!theme) return
-    this.cameras.main.setBackgroundColor(theme.piece.envelope.brief.skyColor)
-    if (theme.piece.sheet.frames.bg === undefined) return
-    const frame = this.textures.getFrame(theme.key, RUNTIME_ART.BACKGROUND_FRAME)
-    const skyColor = this.readRowColor(theme.key, frame.width, 0)
-    if (skyColor !== undefined) this.cameras.main.setBackgroundColor(skyColor)
+    const floorLine = findFloorLine(level.platforms, level.height)
+    const hasCell = theme.piece.sheet.frames.bg !== undefined
+    const frame = hasCell ? this.textures.getFrame(theme.key, RUNTIME_ART.BACKGROUND_FRAME) : undefined
+    const skyColor = (frame && this.readRowColor(theme.key, frame.width, 0)) ?? theme.piece.envelope.brief.skyColor
+    this.cameras.main.setBackgroundColor(skyColor)
+    drawSky(this, skyBands({ top: skyColor, floorLine }), BUILD_GAME.WIDTH)
+    if (!frame) return
     const { band, base } = layoutBackground(
-      { screenWidth: BUILD_GAME.WIDTH, floorLine: findFloorLine(level.platforms, level.height), levelHeight: level.height },
+      { screenWidth: BUILD_GAME.WIDTH, floorLine, levelHeight: level.height },
       { width: frame.width, height: frame.height },
     )
     const baseColor = this.readRowColor(theme.key, frame.width, frame.height - 1)
@@ -196,6 +215,18 @@ export class LevelScene extends Phaser.Scene {
         .rectangle(base.x, base.y, base.width, base.height, toColor(baseColor))
         .setOrigin(0, 0)
         .setScrollFactor(0, 1)
+    }
+    const loaded = THEME_LAYER_DEPTHS.filter((depth) => this.textures.exists(themeLayerKey(theme.key, depth)))
+    const plan = pickBackground(theme.piece.sheet.layers, loaded)
+    if (plan.mode === 'layers') {
+      this.parallax = drawParallaxLayers(this, {
+        themeKey: theme.key,
+        layers: plan.layers,
+        screenWidth: BUILD_GAME.WIDTH,
+        floorLine,
+        hazeColor: lightenHex(skyColor, SKY.HORIZON_LIGHTEN),
+      })
+      return
     }
     this.background = this.add
       .tileSprite(band.x, band.y, band.width, band.height, theme.key, RUNTIME_ART.BACKGROUND_FRAME)
@@ -216,6 +247,7 @@ export class LevelScene extends Phaser.Scene {
   private scrollBackground() {
     const camera = this.cameras.main
     this.background?.setTilePosition(camera.scrollX * RUNTIME_ART.BACKGROUND_SCROLL_FACTOR, 0)
+    this.parallax?.update(camera.scrollX)
   }
 
   /**
@@ -278,9 +310,14 @@ export class LevelScene extends Phaser.Scene {
   }
 
   /** Coins from the approved items art (its `spin` animation), or a small flat disc without it. */
-  private spawnCoins(entities: LevelEntity[]) {
+  private spawnCoins(entities: LevelEntity[], reducedMotion: boolean) {
     this.collector = createEntityCollector(entities, gameBus.events, COIN.HIT_SIZE)
-    this.coinMarks = entities.map((entity) => this.drawCoin(entity))
+    this.coinShadows = entities.map((entity) => drawCoinShadow(this, entity, this.level.platforms))
+    this.coinMarks = entities.map((entity, index) => {
+      const coin = this.drawCoin(entity)
+      bobCoin(this, coin, index, reducedMotion)
+      return coin
+    })
   }
 
   /** The counter sits on top of everything else, in the corner of the canvas; a level without coins has none. */
@@ -294,7 +331,7 @@ export class LevelScene extends Phaser.Scene {
       .setScrollFactor(0)
   }
 
-  private drawCoin(entity: LevelEntity): Phaser.GameObjects.GameObject {
+  private drawCoin(entity: LevelEntity): Phaser.GameObjects.Sprite | Phaser.GameObjects.Arc {
     const { items } = this.art
     const animation = items && itemAnimationKey(items, COIN.ITEM_ID)
     if (items && animation && this.anims.exists(animation)) {
@@ -310,7 +347,11 @@ export class LevelScene extends Phaser.Scene {
   private collectEntities(player: LevelRect) {
     const collected = this.collector.step(player)
     if (collected.length === 0) return
-    collected.forEach((index) => this.coinMarks[index].destroy())
+    collected.forEach((index) => {
+      this.tweens.killTweensOf(this.coinMarks[index])
+      this.coinMarks[index].destroy()
+      this.coinShadows[index]?.destroy()
+    })
     this.coinCounter?.setText(coinHud(this.coinProgress(), BUILD_GAME.WIDTH).text)
   }
 
