@@ -41,6 +41,28 @@ describe('pieces of a game folder', () => {
     assert.match(summaries[0].versions[0].contentHash, /^sha256:[0-9a-f]{64}$/)
   })
 
+  it('names the provider as the author only from a "drawn" spend record that carries the version\'s own hash', () => {
+    const studio = writePiece(game, { version: 1 })
+    const drawn = writePiece(game, { version: 2 })
+    const hash = (dir) => JSON.parse(readFileSync(path.join(dir, 'proposal.json'), 'utf8')).contentHash
+    const record = (overrides) => ({ seq: 1, actionId: 'd1', piece: 'character/hero', version: 2, action: 'approve_spend', note: 'drawn from v1', contentHash: hash(drawn), ts: 1, ...overrides })
+    appendLog(game, record({}))
+    assert.deepEqual(summaryOf('character/hero').versions.map((version) => [version.version, version.status, version.author]), [
+      [1, 'proposed', 'studio'],
+      [2, 'proposed', 'provider'],
+    ])
+    appendLog(game, record({ seq: 2, actionId: 'd2', version: 1, contentHash: hash(studio) }))
+    assert.equal(summaryOf('character/hero').versions[0].author, 'provider', 'any version a drawn record names with its own hash')
+  })
+
+  it('does not let a spend record that is not "drawn", or has a wrong hash, make anyone the provider', () => {
+    const dir = writePiece(game, { version: 1 })
+    const hash = JSON.parse(readFileSync(path.join(dir, 'proposal.json'), 'utf8')).contentHash
+    appendLog(game, { seq: 1, actionId: 'q1', piece: 'character/hero', version: 1, action: 'approve_spend', note: 'approved 0.45 USD', contentHash: hash, ts: 1 })
+    appendLog(game, { seq: 2, actionId: 'q2', piece: 'character/hero', version: 1, action: 'decline_spend', note: 'drawn', contentHash: hash, ts: 2 })
+    assert.equal(summaryOf('character/hero').versions[0].author, 'studio')
+  })
+
   it('lists a sealed folder whose bytes changed as tampered, and a malformed seal not at all', () => {
     const dir = writePiece(game, { version: 1 })
     writeFileSync(path.join(dir, 'sheet.json'), '{"changed":true}')

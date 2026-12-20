@@ -68,7 +68,26 @@ function readLog(gameDir) {
   }
 }
 
+/** What the bridge writes in the note of the spend record that ties a drawn version to the provider. */
+export const DRAWN_NOTE = 'drawn'
+
+/**
+ * `<piece>@<version>` of every version a provider drew. The fold knows only the owner and the studio, so the provider
+ * is read from the log the bridge writes (the studio cannot write it): an `approve_spend` record whose note starts with
+ * "drawn" and whose hash is the hash of that version's bytes now.
+ */
+function drawnVersions(sealed, records) {
+  const drawn = new Set()
+  for (const record of records) {
+    if (record.action !== 'approve_spend' || !record.note?.startsWith(DRAWN_NOTE)) continue
+    const version = sealed.find((candidate) => candidate.piece === record.piece && candidate.version === record.version)
+    if (version !== undefined && version.actualHash === version.proposalHash && record.contentHash === version.actualHash) drawn.add(`${record.piece}@${record.version}`)
+  }
+  return drawn
+}
+
 function summarize(sealed, records) {
+  const drawn = drawnVersions(sealed, records)
   const pieces = [...new Set(sealed.map((version) => version.piece))]
   const facts = pieces.map((piece) => ({
     piece,
@@ -89,7 +108,7 @@ function summarize(sealed, records) {
       kind: own[0].kind,
       id: own[0].id,
       title: titled?.envelope.title ?? own[0].id,
-      versions: folded.versions,
+      versions: folded.versions.map((version) => (version.author === 'studio' && drawn.has(`${folded.piece}@${version.version}`) ? { ...version, author: 'provider' } : version)),
       latestVersion: folded.latestVersion,
       approvedVersion: folded.approvedVersion,
       stale: folded.stale,
