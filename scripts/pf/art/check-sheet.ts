@@ -1,5 +1,6 @@
 // What every sheet piece (character, items, theme) must satisfy before it can be proposed: the envelope lists the
-// sheet files, `sheet.png` and `sheet.json` agree, and studio art is opaque or transparent with at most 16 colors.
+// sheet files, `sheet.png` and `sheet.json` agree, and the art is opaque or transparent with a limited palette (16 colors
+// for studio art, more for provider art: see provider-profile.ts).
 // Each kind's checker adds its own rules through `extraRules`.
 import { analyzeStrip } from '../../../apps/editor/src/build/art/analyze-strip.ts'
 import type { RgbaImage, StripAnalysis } from '../../../apps/editor/src/build/art/art-types.ts'
@@ -7,6 +8,7 @@ import type { PieceCheckVerdict, PieceEnvelope, SheetSpec } from '../../../apps/
 import { ART_LIMITS, PIECE_FILE } from '../../../apps/editor/src/constants/studio-assets.ts'
 import { checkEnvelopeStructure } from '../lib/pieces.ts'
 import { FolderError, readSheetPiece, type SheetKind } from './folder.ts'
+import { isProviderArt, paletteLimit } from './provider-profile.ts'
 import { readSheetFiles } from './sheet-files.ts'
 
 export interface SheetCheck {
@@ -25,11 +27,12 @@ function semiTransparentError({ count, first }: StripAnalysis['semiTransparent']
 }
 
 function sharedRules(check: SheetCheck): void {
-  const { analysis, image, errors } = check
+  const { analysis, image, errors, piece } = check
+  const limit = paletteLimit(piece)
   if (image.width > ART_LIMITS.MAX_STRIP_WIDTH) errors.push(`the strip is ${image.width} px wide; the limit is ${ART_LIMITS.MAX_STRIP_WIDTH}`)
   if (analysis.semiTransparent.count > 0) errors.push(semiTransparentError(analysis.semiTransparent))
-  if (analysis.colors.length > ART_LIMITS.MAX_PALETTE_COLORS) {
-    errors.push(`the sheet uses ${analysis.colors.length} colors; studio art may use at most ${ART_LIMITS.MAX_PALETTE_COLORS}`)
+  if (analysis.colors.length > limit) {
+    errors.push(`the sheet uses ${analysis.colors.length} colors; ${isProviderArt(piece) ? 'provider' : 'studio'} art may use at most ${limit}`)
   }
 }
 
