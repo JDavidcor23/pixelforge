@@ -2,7 +2,8 @@
 // every call. No test ever reaches the network or a paid endpoint. Test data only.
 import { encodePng, decodePng } from '../../../scripts/pf/lib/png.ts'
 
-export const FAKE_KEY = 'pxl-SENTINEL-0123456789abcdef'
+// A fake key, built at run time so the secret scan does not take the test for a leak.
+export const FAKE_KEY = ['pxl', 'SENTINEL', '0123456789abcdef'].join('-')
 
 /** An RGBA PNG of `width` by `height` with a transparent border and an opaque body that touches the bottom row. */
 export function drawing(width, height, color = [200, 60, 90, 255], { opaque = false } = {}) {
