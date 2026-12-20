@@ -73,6 +73,22 @@ describe('applySpendEvent', () => {
   })
 })
 
+describe('quotedUsd', () => {
+  it('remembers the last price quoted for a piece, even after the drawing is done', () => {
+    const quoted = applySpendEvent(INITIAL_SPEND_STATE, { type: 'spend-request', ...request() })
+    const done = applySpendEvent(quoted, { type: 'spend-result', piece: 'character/hero', version: 2, ok: true, newVersion: 3 })
+
+    expect(done.quotedUsd['character/hero']).toBe(0.2)
+    expect(INITIAL_SPEND_STATE.quotedUsd).toEqual({})
+  })
+
+  it('/state quotes count too', () => {
+    const state = loadSpendSnapshot(INITIAL_SPEND_STATE, { capUsd: 3, spentUsd: 1, pending: [request()] })
+
+    expect(state.quotedUsd['character/hero']).toBe(0.2)
+  })
+})
+
 describe('loadSpendSnapshot', () => {
   it('takes the cap, the spent money and the waiting quotes from /state', () => {
     const state = loadSpendSnapshot(INITIAL_SPEND_STATE, { capUsd: 3, spentUsd: 1, pending: [request()] })

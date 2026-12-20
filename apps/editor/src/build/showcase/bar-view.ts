@@ -65,3 +65,23 @@ export function barView({ piece, version, nextTitle, isSketch, costUsd }: BarVie
     isAllDone: (state === 'approved' || state === 'changes') && primary === null,
   }
 }
+
+interface StageOverlayInput {
+  barState: BarState
+  /** The phase of a drawing under way for this piece, or `null` when there is none. */
+  spendPhase: 'quoted' | 'drawing' | 'failed' | null
+  /** What he last asked for on this piece in this session, or `null` when the page does not know it. */
+  note: string | null
+}
+
+export interface StageOverlay {
+  isDimmed: boolean
+  text: string | null
+}
+
+/** While the studio redoes a piece, the old version stays on stage, dimmed, with what he asked for written over it. */
+export function stageOverlay({ barState, spendPhase, note }: StageOverlayInput): StageOverlay {
+  const isRedoing = barState === 'changes' || spendPhase === 'drawing'
+  if (!isRedoing) return { isDimmed: false, text: null }
+  return { isDimmed: true, text: note === null ? null : fillTemplate(SHOWCASE_COPY.REQUESTED_OVERLAY, { note }) }
+}

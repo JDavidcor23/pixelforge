@@ -120,6 +120,12 @@ export function pickWorldScale(sceneWidth: number, availableWidth: number): numb
   return Math.max(1, Math.min(SHOWCASE_SCALE.WORLD_MAX, fits))
 }
 
+/** The rectangle of a named part in `sheet.png`, or `null` when the theme has none. */
+export function themeCell(sheet: ThemeSheetSpec, name: ThemeFrameName): SheetRect | null {
+  const rect = sheet.frames[name]
+  return rect === undefined ? null : { x: rect.cell * sheet.frame.w + rect.x, y: rect.y, w: rect.w, h: rect.h }
+}
+
 export interface PartChip {
   id: WorldPart
   label: string
@@ -138,9 +144,8 @@ const PART_FRAMES: readonly { id: WorldPart; frame: ThemeFrameName }[] = [
 /** One chip per part the theme actually has. */
 export function partChips(sheet: ThemeSheetSpec): PartChip[] {
   return PART_FRAMES.flatMap(({ id, frame }) => {
-    const rect = sheet.frames[frame]
-    if (rect === undefined) return []
-    return [{ id, label: PART_LABELS[id], rect: { x: rect.cell * sheet.frame.w + rect.x, y: rect.y, w: rect.w, h: rect.h } }]
+    const rect = themeCell(sheet, frame)
+    return rect === null ? [] : [{ id, label: PART_LABELS[id], rect }]
   })
 }
 

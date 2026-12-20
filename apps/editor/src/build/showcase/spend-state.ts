@@ -18,9 +18,11 @@ export interface SpendState {
   capUsd: number | null
   spentUsd: number
   entries: SpendEntry[]
+  /** The last price the bridge quoted for each piece, kept after the drawing so the bar can say what a change costs. */
+  quotedUsd: Record<PieceId, number>
 }
 
-export const INITIAL_SPEND_STATE: SpendState = { capUsd: null, spentUsd: 0, entries: [] }
+export const INITIAL_SPEND_STATE: SpendState = { capUsd: null, spentUsd: 0, entries: [], quotedUsd: {} }
 
 const sameDrawing = (entry: SpendEntry, piece: PieceId, version: number) => entry.piece === piece && entry.version === version
 
@@ -43,7 +45,8 @@ function quoted(request: SpendRequestPayload): SpendEntry {
 export function loadSpendSnapshot(state: SpendState, snapshot: SpendSnapshot | undefined): SpendState {
   if (snapshot === undefined) return state
   const kept = state.entries.filter((entry) => entry.phase !== 'quoted')
-  return { capUsd: snapshot.capUsd, spentUsd: snapshot.spentUsd, entries: [...kept, ...snapshot.pending.map(quoted)] }
+  const quotedUsd = snapshot.pending.reduce((all, request) => ({ ...all, [request.piece]: request.quote.usd }), state.quotedUsd)
+  return { capUsd: snapshot.capUsd, spentUsd: snapshot.spentUsd, entries: [...kept, ...snapshot.pending.map(quoted)], quotedUsd }
 }
 
 /** One `spend-*` event. Any other event leaves the state exactly as it was. */
@@ -51,7 +54,12 @@ export function applySpendEvent(state: SpendState, event: StudioPipelineEvent): 
   if (event.type === 'spend-request') {
     const { type, ...request } = event
     void type
-    return { capUsd: request.capUsd, spentUsd: request.spentUsd, entries: upsert(state.entries, quoted(request)) }
+    return {
+      capUsd: request.capUsd,
+      spentUsd: request.spentUsd,
+      entries: upsert(state.entries, quoted(request)),
+      quotedUsd: { ...state.quotedUsd, [request.piece]: request.quote.usd },
+    }
   }
   if (event.type === 'spend-progress') {
     const known = state.entries.find((entry) => sameDrawing(entry, event.piece, event.version))

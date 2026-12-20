@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { validThemeSheet } from '@/build/assets/fixtures'
-import { partChips, partOpacity, pickWorldScale, worldLayout } from './world-layout'
+import { partChips, partOpacity, pickWorldScale, themeCell, worldLayout } from './world-layout'
 import { PART_DIM_OPACITY, WORLD_SCENE } from '@/constants/showcase-layout'
 import type { ThemeSheetSpec } from '@/build/types/studio-assets.types'
 
@@ -114,5 +114,15 @@ describe('partOpacity', () => {
     expect(partOpacity('goal', 'goal')).toBe(1)
     expect(partOpacity('goal', 'ground')).toBe(PART_DIM_OPACITY)
     expect(PART_DIM_OPACITY).toBe(0.4)
+  })
+})
+
+describe('themeCell', () => {
+  it('is the rectangle of a named part in sheet.png, or null when the theme lacks it', () => {
+    expect(themeCell(sheet(), 'bg')).toEqual({ x: 4 * 64, y: 0, w: 64, h: 64 })
+    expect(themeCell(sheet(), 'solid')).toEqual({ x: 0, y: 0, w: 32, h: 32 })
+    const noGoal = sheet()
+    delete noGoal.frames.goal
+    expect(themeCell(noGoal, 'goal')).toBeNull()
   })
 })

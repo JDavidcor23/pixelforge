@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { barView } from './bar-view'
+import { barView, stageOverlay } from './bar-view'
 import type { PieceStatus } from '@/build/types/studio-assets.types'
 import type { PieceSummary } from '@/types/studio-chat.types'
 
@@ -80,5 +80,24 @@ describe('barView', () => {
 
     expect(view).toMatchObject({ state: 'tampered', dot: 'danger', primary: null })
     expect(view.line).toBe('Esta versión cambió. Pide una nueva al estudio.')
+  })
+})
+
+describe('stageOverlay', () => {
+  it('after "Quiero cambios" the old version is dimmed and says what he asked for', () => {
+    expect(stageOverlay({ barState: 'changes', spendPhase: null, note: 'Más simpático' })).toEqual({ isDimmed: true, text: 'Pediste: "Más simpático"' })
+  })
+
+  it('while a drawing is under way the stage is dimmed the same way', () => {
+    expect(stageOverlay({ barState: 'pending', spendPhase: 'drawing', note: 'Más detalle' })).toEqual({ isDimmed: true, text: 'Pediste: "Más detalle"' })
+  })
+
+  it('dimmed with no note to quote still dims, and says nothing', () => {
+    expect(stageOverlay({ barState: 'changes', spendPhase: null, note: null })).toEqual({ isDimmed: true, text: null })
+  })
+
+  it('a piece that waits on him or is approved is shown as it is', () => {
+    expect(stageOverlay({ barState: 'pending', spendPhase: null, note: 'x' })).toEqual({ isDimmed: false, text: null })
+    expect(stageOverlay({ barState: 'approved', spendPhase: null, note: 'x' })).toEqual({ isDimmed: false, text: null })
   })
 })
