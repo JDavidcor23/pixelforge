@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { checkGame, checkLevelText, compileGridText } from './pf-commands'
+import { parseGame } from './parse-game'
+import { checkGame, checkLevelText, compileGridText, gamePieceRefs } from './pf-commands'
 
 const GOOD_GRID = { id: 'one', name: 'One', tile: 32, rows: ['......', 'P....G', '######'] }
 const BAD_GRID = { id: 'two', name: 'Two', tile: 32, rows: ['..........', 'P........G', '##......##'] }
@@ -89,5 +90,78 @@ describe('checkGame', () => {
 
   it('reports an invalid manifest', () => {
     expect(checkGame('{"title":""}', () => undefined).errors).toEqual(['Invalid game: title must be a non-empty string'])
+  })
+})
+
+describe('piece references in a manifest', () => {
+  const levels = [{ id: 'one', url: 'levels/one.json' }]
+  const files: Record<string, string> = { 'levels/one.json': compiled(GOOD_GRID) }
+  const read = (url: string) => files[url]
+  const manifest = (extra: object) => JSON.stringify({ formatVersion: 2, title: 'Game', levels, ...extra })
+
+  it('lists every reference with the field it came from and the kind it must have', () => {
+    const parsed = parseGame({
+      formatVersion: 2,
+      title: 'Game',
+      levels,
+      player: 'hero',
+      theme: 'forest',
+      items: 'pickups',
+      music: { title: 'menu', levels: { one: 'meadow' } },
+      sfx: { 'item-collected': 'coin', 'player-jumped': 'jump' },
+    })
+    if (!parsed.ok) throw new Error(parsed.error)
+
+    expect(gamePieceRefs(parsed.game)).toEqual([
+      { field: 'player', piece: 'character/hero' },
+      { field: 'theme', piece: 'theme/forest' },
+      { field: 'items', piece: 'items/pickups' },
+      { field: 'music.title', piece: 'music/menu' },
+      { field: 'music.levels.one', piece: 'music/meadow' },
+      { field: 'sfx.item-collected', piece: 'sfx/coin' },
+      { field: 'sfx.player-jumped', piece: 'sfx/jump' },
+    ])
+  })
+
+  it('lists nothing for a manifest without references', () => {
+    const parsed = parseGame({ title: 'Game', levels })
+    if (!parsed.ok) throw new Error(parsed.error)
+
+    expect(gamePieceRefs(parsed.game)).toEqual([])
+  })
+
+  it('passes when every referenced piece exists with the right kind', () => {
+    const verdict = checkGame(manifest({ player: 'hero', sfx: { 'item-collected': 'coin' } }), read, ['character/hero', 'sfx/coin'])
+
+    expect(verdict).toEqual({ ok: true, errors: [], warnings: [] })
+  })
+
+  it('fails by field when a referenced piece does not exist', () => {
+    const verdict = checkGame(manifest({ player: 'hero', music: { levels: { one: 'meadow' } } }), read, [])
+
+    expect(verdict.ok).toBe(false)
+    expect(verdict.errors).toEqual([
+      'player: there is no character piece "hero" (expected assets/character/hero)',
+      'music.levels.one: there is no music piece "meadow" (expected assets/music/meadow)',
+    ])
+  })
+
+  it('fails by field when the id exists but as a piece of another kind', () => {
+    const verdict = checkGame(manifest({ player: 'hero' }), read, ['music/hero'])
+
+    expect(verdict.errors).toEqual(['player: "hero" is a music piece, but player must be a character piece (character/hero)'])
+  })
+
+  it('keeps the level errors next to the reference errors', () => {
+    const verdict = checkGame(manifest({ theme: 'forest' }), () => undefined, [])
+
+    expect(verdict.errors).toEqual([
+      'level "one": file levels/one.json not found (compile its grid first)',
+      'theme: there is no theme piece "forest" (expected assets/theme/forest)',
+    ])
+  })
+
+  it('does not look at references when the caller gives no piece list (the old behavior)', () => {
+    expect(checkGame(manifest({ player: 'hero' }), read)).toEqual({ ok: true, errors: [], warnings: [] })
   })
 })
